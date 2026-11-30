@@ -1,0 +1,85 @@
+// Shapes from the API. Saved profiles may come from older schemas: treat every field as optional.
+
+export interface CompanyEntry {
+  company_number: string;
+  name: string;
+  status?: string | null;
+  incorporated_on?: string | null;
+  description?: string | null;
+  sectors?: string[];
+  turnover?: number | null;
+  net_assets?: number | null;
+  employees?: number | null;
+  ultimate_parent?: string | null;
+  flags?: { high: number; warning: number; info: number };
+  generated_at?: string;
+  schema_version?: string;
+  lookups?: number;
+  changes_since_previous?: number | null;
+}
+
+export interface ModelChoice {
+  backend: "claude" | "ollama";
+  model: string;
+}
+
+export interface ModelList {
+  current: ModelChoice;
+  ollama_running: boolean;
+  models: (ModelChoice & { notes: string; available: boolean })[];
+}
+
+export interface ReadyStatus {
+  companies_house_key: boolean;
+  running: boolean;
+  llm: ModelChoice & { ready: boolean; problem: string | null };
+}
+
+export type NodeKind = "company" | "organisation" | "public_body" | "party";
+
+export interface GraphNode {
+  id: string;
+  kind: NodeKind;
+  name: string;
+  company_number?: string | null;
+  country?: string | null;
+  status?: string | null;
+  saved: boolean;
+  hop?: number;
+}
+
+export interface GraphEdge {
+  source: string;
+  target: string;
+  type: string;
+  directed: boolean;
+  evidence: string[];
+  data: string[];
+  count?: number | null;
+  value?: number | null;
+}
+
+export interface GraphData {
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+  focus?: string;
+}
+
+export interface ProgressEvent {
+  stage: string;
+  status: "started" | "progress" | "done" | "skipped" | "failed";
+  message?: string | null;
+  ts: string;
+}
+
+export interface Job {
+  id: string;
+  query: string;
+  status: "queued" | "running" | "done" | "failed";
+  created_at?: string;
+  started_at?: string | null;
+  finished_at?: string | null;
+  result?: { company_number?: string; name?: string; changes?: number | null } | null;
+  error?: { code: string; message: string } | null;
+  last_event?: ProgressEvent | null;
+}

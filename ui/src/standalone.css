@@ -1,0 +1,4 @@
+/* Standalone window only (the hub owns its own page): no browser margin, full-height app. */
+html, body, #root { margin: 0; padding: 0; height: 100%; }
+body { background: #f6f7f9; overflow: hidden; }
+@media (prefers-color-scheme: dark) { body { background: #111316; } }
