@@ -95,12 +95,7 @@
 .inf-src-group h4 { margin-top: 16px; }
 .inf-refs { padding-left: 22px; font-size: 13px; display: grid; gap: 4px; }
 
-/* timeline: the validated categorical palette in fixed order (light steps, then dark steps) */
-.inf { --k-history: #257de0; --k-filing: #f47230; --k-capital: #00b894; --k-funding: #f2a600; --k-news: #ee7fac; --k-public: #008a17; --k-property: #6a4ce2; }
-@media (prefers-color-scheme: dark) {
-  .inf:not([data-theme="light"]) { --k-history: #338ced; --k-filing: #e76624; --k-capital: #00a888; --k-funding: #d28e05; --k-news: #e24d8b; --k-public: #0aac23; --k-property: #9887ef; }
-}
-.inf[data-theme="dark"] { --k-history: #338ced; --k-filing: #e76624; --k-capital: #00a888; --k-funding: #d28e05; --k-news: #e24d8b; --k-public: #0aac23; --k-property: #9887ef; }
+/* timeline kind colours come from the theme palette (--k-* in styles.css) */
 .inf .k-history { --k: var(--k-history); }
 .inf .k-filing { --k: var(--k-filing); }
 .inf .k-capital { --k: var(--k-capital); }
@@ -136,10 +131,8 @@
 .inf-jv.boolean { color: #8e4ec6; }
 .inf-jv.null { color: var(--inf-muted); }
 .inf .hit { background: color-mix(in srgb, #f2a600 35%, transparent); border-radius: 3px; }
-@media (prefers-color-scheme: dark) {
-  .inf:not([data-theme="light"]) .inf-jv.string { color: #4cc38a; }
-  .inf:not([data-theme="light"]) .inf-jv.number { color: #f0a35e; }
-}
+.inf[data-mode="dark"] .inf-jv.string { color: #4cc38a; }
+.inf[data-mode="dark"] .inf-jv.number { color: #f0a35e; }
 .inf-clamp3 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 
 /* ---------- alerts & data issues ---------- */

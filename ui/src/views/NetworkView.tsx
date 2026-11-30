@@ -2,6 +2,7 @@ import cytoscape, { type Core } from "cytoscape";
 import fcose from "cytoscape-fcose";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useApi, useLoad } from "../api";
+import { useTheme } from "../theme";
 import { EDGE_TYPES, NODE_KINDS, cssColor, displayName, edgeInfo, money, type EdgeStyle } from "../encoding";
 import type { GraphEdge, GraphNode } from "../types";
 
@@ -44,6 +45,7 @@ export function NetworkView({ focus, onOpenCompany }: { focus?: string; onOpenCo
   const [picked, setPicked] = useState<{ node?: GraphNode; edge?: GraphEdge } | null>(null);
   const [display, setDisplay] = useState<Display>(() => loadJson(DISPLAY_KEY, DEFAULT_DISPLAY));
   const { data, error } = useLoad(() => api.graph(focus, hops), [focus, hops]);
+  const { version: themeVersion } = useTheme();
   const box = useRef<HTMLDivElement>(null);
   const cy = useRef<Core | null>(null);
   const displayRef = useRef(display);
@@ -99,7 +101,7 @@ export function NetworkView({ focus, onOpenCompany }: { focus?: string; onOpenCo
   useEffect(() => {
     const c = cy.current;
     if (c && box.current) c.style(graphStyle(box.current, display, focus, zoomRef.current) as any);
-  }, [display.font, display.nodeSize]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [display.font, display.nodeSize, themeVersion]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Distance: re-run the layout from the current positions, so the map keeps its shape.
   const firstDistance = useRef(true);

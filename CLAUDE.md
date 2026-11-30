@@ -14,6 +14,19 @@ Python, some C#) via the manifest `backend.kind`.
 - Keep `hubcontract.py` generic (no informant imports): it moves into a shared hub-kit package.
 - UI styles stay scoped under `.inf` and use `--inf-*` variables. No global CSS, no router that
   touches the URL (the hub owns it). The same colour means the same thing everywhere (encoding.ts).
+- Theme package = `ui/src/theme/` (no app imports; moves to hub-kit): ThemePackage (9 colours,
+  8-colour categorical palette, fonts ui/reading/heading, radius, density), built-in presets,
+  `ThemeProvider` (settings in localStorage `hub.theme.v1`, follow-system dark), `themeVars()` ->
+  `--hub-*` on the `.inf` root (+ `data-mode`), `ThemeSettingsPanel` (pickers, contrast + OKLab
+  similarity checks, import/export JSON). styles.css maps `--inf-*` from `--hub-*` (fallbacks =
+  Informant Light). Never hard-code colours: use tokens or palette slots `--inf-p0..p7`
+  (presets.SLOT: overview 0, people 1, timeline 2, records 3, market 4, financials 5, insights 6).
+  New palettes must pass the dataviz validate_palette.js on their surface.
+- readability.css: spacing rhythm `--s1..--s7` (scaled by density), type roles (headings
+  `--inf-font-heading`, prose `--inf-font-reading` = Source Serif 4, UI Inter), `--sec` = the
+  current tab's palette colour (tab dot/underline, section marker, h4 tint). Tabs never show a
+  vertical scrollbar (underline is an inset shadow, overflow-y hidden).
+- Sidebar collapses (localStorage `informant.nav.collapsed`); Appearance opens from bottom-left.
 - Saved profiles can be old schemas (the user's output/ is 0.2/0.3; index entries may lack
   `flags` etc.): treat every profile/index field as optional in the UI.
 - People: show registry officers/PSCs only as TheInformant stores them. Never add people as graph

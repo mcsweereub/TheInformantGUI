@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { useApi, useLoad } from "../api";
 import { displayName, money, num } from "../encoding";
 import { StatusDot } from "./CompanyList";
@@ -18,6 +18,14 @@ import { Timeline, timelineEvents } from "./company/Timeline";
 // one tab per kind of detail. Tabs only appear when the profile holds data for them.
 
 type Tab = "overview" | "insights" | "timeline" | "financials" | "people" | "market" | "records" | "issues" | "sources" | "json";
+
+// Each tab has its own colour from the theme palette (fixed slots, see theme/presets SLOT), so a
+// section is recognisable by colour as well as by name. Data issues use the danger colour.
+const TAB_COLOR: Record<Tab, string> = {
+  overview: "var(--inf-p0)", insights: "var(--inf-p6)", timeline: "var(--inf-p2)", financials: "var(--inf-p5)",
+  people: "var(--inf-p1)", market: "var(--inf-p4)", records: "var(--inf-p3)", issues: "var(--inf-high)",
+  sources: "var(--inf-muted)", json: "var(--inf-muted)",
+};
 
 export function CompanyCard({ number, onNetwork, onOpen, onPin, pinned, onRecheck }: {
   number: string; onNetwork: () => void; onOpen?: (n: string) => void;
@@ -117,13 +125,15 @@ export function CompanyCard({ number, onNetwork, onOpen, onPin, pinned, onRechec
 
       <nav className="inf-tabs" role="tablist">
         {tabs.filter(([, , show]) => show).map(([t, l, , count]) => (
-          <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>
+          <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}
+            style={{ "--sec": TAB_COLOR[t] } as CSSProperties}>
+            <i className="inf-tab-dot" aria-hidden />
             {l}{count ? <span className={`inf-tab-count ${t === "issues" && errors.length ? "error" : ""}`}>{count}</span> : null}
           </button>
         ))}
       </nav>
 
-      <div className="inf-tab-panel" role="tabpanel">
+      <div className="inf-tab-panel" role="tabpanel" style={{ "--sec": TAB_COLOR[tab] } as CSSProperties}>
         {tab === "overview" && <Overview p={p} changes={changeList} />}
         {tab === "insights" && <InsightsTab number={number} p={p} onSaved={reload} />}
         {tab === "issues" && <Issues issues={issues} onRecheck={onRecheck} />}

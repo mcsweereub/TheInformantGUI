@@ -1,59 +1,59 @@
 /* Everything is scoped under .inf so the module never restyles the hub around it.
-   Tokens are CSS variables: the hub can later override them with its own design system. */
+   App tokens (--inf-*) are mapped from the theme package (--hub-*, see src/theme); the
+   fallbacks are the "Informant Light" package, used if no theme is applied. */
 
 .inf {
   /* surfaces & text */
-  --inf-bg: #f6f7f9;
-  --inf-surface: #ffffff;
-  --inf-subtle: #f1f3f6;
-  --inf-fg: #14171c;
-  --inf-muted: #6b7280;
-  --inf-line: #e5e7eb;
-  --inf-line-strong: #d1d5db;
-  --inf-accent: #3b5bdb;
-  --inf-accent-soft: #edf1fd;
-  --inf-shadow: 0 1px 2px rgb(16 24 40 / .04), 0 1px 3px rgb(16 24 40 / .03);
-  --inf-shadow-lg: 0 12px 32px -8px rgb(16 24 40 / .18);
-  --inf-radius: 10px;
+  --inf-bg: var(--hub-bg, #f6f7f9);
+  --inf-surface: var(--hub-surface, #ffffff);
+  --inf-fg: var(--hub-fg, #14171c);
+  --inf-muted: var(--hub-muted, #5f6672);
+  --inf-line: var(--hub-line, #e3e6ea);
+  --inf-accent: var(--hub-accent, #3b5bdb);
+  --inf-subtle: color-mix(in srgb, var(--inf-fg) 4%, var(--inf-surface));
+  --inf-line-strong: color-mix(in srgb, var(--inf-fg) 18%, var(--inf-line));
+  --inf-accent-soft: color-mix(in srgb, var(--inf-accent) 12%, var(--inf-surface));
+  --inf-shadow: 0 1px 2px color-mix(in srgb, #101828 6%, transparent), 0 2px 8px -2px color-mix(in srgb, #101828 6%, transparent);
+  --inf-shadow-lg: 0 16px 40px -10px color-mix(in srgb, #101828 25%, transparent);
+  --inf-radius: var(--hub-radius, 12px);
+  --inf-space: var(--hub-space, 1);
+  /* type */
+  --inf-font-ui: var(--hub-font-ui, "Inter Variable", "Segoe UI", system-ui, sans-serif);
+  --inf-font-reading: var(--hub-font-reading, "Source Serif 4 Variable", Georgia, serif);
+  --inf-font-heading: var(--hub-font-heading, "Inter Variable", "Segoe UI", system-ui, sans-serif);
+  /* categorical palette (fixed order) */
+  --inf-p0: var(--hub-p0, #257de0); --inf-p1: var(--hub-p1, #f47230); --inf-p2: var(--hub-p2, #00b894); --inf-p3: var(--hub-p3, #f2a600);
+  --inf-p4: var(--hub-p4, #ee7fac); --inf-p5: var(--hub-p5, #008a17); --inf-p6: var(--hub-p6, #6a4ce2); --inf-p7: var(--hub-p7, #ec4647);
   /* node kinds */
-  --inf-c-company: #3b5bdb;
-  --inf-c-org: #8a8f98;
-  --inf-c-public: #12a594;
-  --inf-c-party: #e5484d;
+  --inf-c-company: var(--inf-accent);
+  --inf-c-org: color-mix(in srgb, var(--inf-muted) 80%, var(--inf-surface));
+  --inf-c-public: var(--inf-p2);
+  --inf-c-party: var(--inf-p7);
   /* edge meanings: control / money / trade / politics / shared */
-  --inf-e-control: #3b5bdb;
-  --inf-e-money: #8e4ec6;
-  --inf-e-trade: #12a594;
-  --inf-e-politics: #e5484d;
-  --inf-e-shared: #8b919a;
-  --inf-e-officers: #d97706;
-  --inf-e-property: #0e7490;
+  --inf-e-control: var(--inf-accent);
+  --inf-e-money: var(--inf-p6);
+  --inf-e-trade: var(--inf-p2);
+  --inf-e-politics: var(--inf-p7);
+  --inf-e-shared: var(--inf-muted);
+  --inf-e-officers: var(--inf-p1);
+  --inf-e-property: var(--inf-p3);
   /* states */
-  --inf-high: #d93036;
-  --inf-warning: #c27c0e;
-  --inf-new: #2b9a66;
+  --inf-high: var(--hub-danger, #d93036);
+  --inf-warning: var(--hub-warning, #b7740b);
+  --inf-new: var(--hub-positive, #2b9a66);
+  /* timeline kinds use the same palette */
+  --k-history: var(--inf-p0); --k-filing: var(--inf-p1); --k-capital: var(--inf-p2); --k-funding: var(--inf-p3);
+  --k-news: var(--inf-p4); --k-public: var(--inf-p5); --k-property: var(--inf-p6);
 
-  font-family: "Inter Variable", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  font-family: var(--inf-font-ui);
   font-feature-settings: "cv11", "ss01", "ss03";
-  font-size: 14px;
-  line-height: 1.5;
+  font-size: 14.5px;
+  line-height: 1.55;
   letter-spacing: -0.006em;
   color: var(--inf-fg);
   background: var(--inf-bg);
   height: 100%;
   -webkit-font-smoothing: antialiased;
-}
-@media (prefers-color-scheme: dark) {
-  .inf:not([data-theme="light"]) {
-    --inf-bg: #111316; --inf-surface: #191b1f; --inf-subtle: #202328; --inf-fg: #eceef1; --inf-muted: #9ba1aa;
-    --inf-line: #2a2e34; --inf-line-strong: #3a3f46; --inf-accent: #7c97ff; --inf-accent-soft: #1d2440;
-    --inf-c-company: #7c97ff; --inf-e-control: #7c97ff; --inf-shadow: none;
-  }
-}
-.inf[data-theme="dark"] {
-  --inf-bg: #111316; --inf-surface: #191b1f; --inf-subtle: #202328; --inf-fg: #eceef1; --inf-muted: #9ba1aa;
-  --inf-line: #2a2e34; --inf-line-strong: #3a3f46; --inf-accent: #7c97ff; --inf-accent-soft: #1d2440;
-  --inf-c-company: #7c97ff; --inf-e-control: #7c97ff; --inf-shadow: none;
 }
 
 /* ---------- base ---------- */
