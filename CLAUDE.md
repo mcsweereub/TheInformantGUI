@@ -34,6 +34,11 @@ Python, some C#) via the manifest `backend.kind`.
   styles html/body.
 - "Outdated profile" = `schema_version != current_schema` (from the company endpoint), not
   missing sections: small companies have no turnover, PDF-only accounts have no figures.
+- `informant-gui up|down|status|run`. `up` spawns `pythonw -m informant_gui.desktop run` detached
+  WITH `CREATE_BREAKAWAY_FROM_JOB` (uv run's job object kills children when uv exits), and
+  matches the instance by `started_at`, not PID (the venv pythonw.exe is a launcher, so the app
+  is its child). `down` only force-kills an instance verified via /health. `--hidden` (no
+  window) is for tests.
 - desktop.py ends with `os._exit(0)`: a running lookup thread would otherwise keep the process
   alive invisibly after the window closes (saves are atomic, so this is safe).
 - Smoke-test lookups into a scratch folder (`informant-api --output <scratch>`) with

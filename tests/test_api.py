@@ -150,3 +150,18 @@ def test_models_lists_claude_and_local(client, monkeypatch):
     by_backend = {m["backend"]: m for m in body["models"]}
     assert by_backend["ollama"]["available"] and not by_backend["claude"]["available"]
     assert body["ollama_running"] is True
+
+
+def test_quit_endpoint_needs_token_and_calls_launcher(folder):
+    import threading
+
+    called = threading.Event()
+    app = create_app(folder, runner=fake_runner, token=TOKEN, on_quit=called.set)
+    with TestClient(app, base_url="http://127.0.0.1") as c:
+        assert c.post("/api/quit").status_code == 401
+        assert c.post("/api/quit", headers=AUTH).status_code == 202
+    assert called.wait(2)
+
+
+def test_quit_endpoint_absent_without_launcher(client):
+    assert client.post("/api/quit", headers=AUTH).status_code in (404, 405)

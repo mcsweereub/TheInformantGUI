@@ -26,14 +26,21 @@ You need [uv](https://docs.astral.sh/uv/) and Node.js 20+ (`winget install OpenJ
 ```powershell
 uv sync
 cd ui; npm install; npm run build; cd ..
-uv run informant-gui                 # the desktop app
+uv run informant-gui up              # start the desktop app in the background (prompt stays free)
+uv run informant-gui status          # is it running?
+uv run informant-gui down            # close it
+uv run informant-gui run             # or: run attached to the terminal
 ```
+
+`up` records the running instance in `%LOCALAPPDATA%\TheInformantGUI\instance.json` (log:
+`gui.log` next to it). `down` asks the app to close its window (token-protected `/api/quit`) and
+only force-stops it if it doesn't close within 15 s.
 
 Development (live reload):
 ```powershell
 uv run informant-api                 # port 8765, no token
 cd ui; npm run dev                   # http://localhost:5173 (proxies /api to 8765)
-uv run informant-gui --dev http://localhost:5173 --debug   # optional: the same, in the native window
+uv run informant-gui run --dev http://localhost:5173 --debug   # optional: the same, in the native window
 ```
 
 Tests: `uv run pytest`. Lint: `uv run ruff check src tests`.

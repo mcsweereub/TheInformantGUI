@@ -7,6 +7,7 @@ import os
 import threading
 import time
 from collections import deque
+from collections.abc import Callable
 from contextlib import asynccontextmanager
 from importlib.metadata import version
 from pathlib import Path
@@ -130,7 +131,8 @@ def _matches(entry: dict[str, Any], q: str) -> bool:
 
 
 def create_app(output_dir: Path, *, runner: Runner | None = None, token: str | None = None,
-               static_dir: Path | None = None, warm: bool = False) -> CORSMiddleware:
+               static_dir: Path | None = None, warm: bool = False,
+               on_quit: Callable[[], None] | None = None) -> CORSMiddleware:
     graphs = GraphCache(output_dir)
     ollama = OllamaProbe()
     jobs = JobManager(runner or informant_runner(output_dir), on_saved=graphs.invalidate)
@@ -172,6 +174,14 @@ def create_app(output_dir: Path, *, runner: Runner | None = None, token: str | N
         return {"current": {"backend": backend, "model": model}, "ollama_running": ollama_running,
                 "models": [{"backend": o.backend, "model": o.model, "notes": o.notes,
                             "available": has_key if o.backend == "claude" else True} for o in options]}
+
+    if on_quit is not None:
+        @app.post("/api/quit", status_code=202)
+        def quit_app() -> dict[str, Any]:
+            """Close the desktop window (used by `informant-gui down`). Token-protected like
+            every /api route; only registered when a launcher supplies `on_quit`."""
+            threading.Timer(0.2, on_quit).start()  # reply first, then close
+            return {"ok": True}
 
     # --- saved companies ------------------------------------------------------------------
 
