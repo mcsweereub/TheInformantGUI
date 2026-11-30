@@ -13,11 +13,28 @@ type View =
   | { name: "lookup" }
   | { name: "recheck" };
 
+// Companies opened "in a tab" stay in a strip across the top until closed (kept between visits).
+interface Pinned { number: string; name: string }
+const PIN_KEY = "informant.pinned";
+const loadPinned = (): Pinned[] => {
+  try { const v = JSON.parse(localStorage.getItem(PIN_KEY) ?? "[]"); return Array.isArray(v) ? v : []; } catch { return []; }
+};
+
 // Internal navigation is plain state (no router): the module must not take over the hub's URL.
 export function App() {
   const [view, setView] = useState<View>({ name: "companies" });
   const [selected, setSelected] = useState<string | null>(null);
+  const [pinned, setPinned] = useState<Pinned[]>(loadPinned);
   const running = useRunningLookups();
+  useEffect(() => localStorage.setItem(PIN_KEY, JSON.stringify(pinned)), [pinned]);
+
+  const pin = (number: string, name: string) =>
+    setPinned((xs) => (xs.some((x) => x.number === number) ? xs : [...xs, { number, name }]));
+  const unpin = (number: string) => {
+    setPinned((xs) => xs.filter((x) => x.number !== number));
+    if (view.name === "company" && view.number === number) setView({ name: "companies" });
+  };
+  const current = view.name === "company" ? view.number : null;
 
   const open = (number: string) => {
     setSelected(number);
@@ -40,8 +57,24 @@ export function App() {
           badge={running > 0 ? <span className="inf-count inf-pulse" title={`${running} lookup(s) queued or running`}>{running}</span> : null} />
       </nav>
       <main className="inf-main">
+        {pinned.length > 0 && (
+          <div className="inf-ctabs" role="tablist" aria-label="Open companies">
+            {pinned.map((t) => (
+              <div key={t.number} className={`inf-ctab ${current === t.number ? "on" : ""}`}>
+                <button role="tab" aria-selected={current === t.number} className="inf-ctab-open" onClick={() => open(t.number)} title={`${t.name} (${t.number})`}>
+                  <span className="inf-ctab-name">{t.name}</span>
+                </button>
+                <button className="inf-ctab-close" onClick={() => unpin(t.number)} aria-label={`Close ${t.name}`}>×</button>
+              </div>
+            ))}
+          </div>
+        )}
         {view.name === "companies" && <CompanyList onOpen={open} />}
-        {view.name === "company" && <CompanyCard number={view.number} onNetwork={() => setView({ name: "network", focus: `ch:${view.number}` })} />}
+        {view.name === "company" && (
+          <CompanyCard key={view.number} number={view.number} onOpen={open}
+            onPin={pin} pinned={pinned.some((x) => x.number === view.number)} onRecheck={() => setView({ name: "recheck" })}
+            onNetwork={() => setView({ name: "network", focus: `ch:${view.number}` })} />
+        )}
         {view.name === "network" && <NetworkView focus={view.focus} onOpenCompany={open} />}
         {view.name === "lookup" && <LookupPanel onOpen={open} />}
         {view.name === "recheck" && <RecheckView onOpen={open} />}

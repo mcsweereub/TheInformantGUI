@@ -1,6 +1,7 @@
 // The hub contract: a hub imports { InformantModule, manifest } and renders the component.
 import "@fontsource-variable/inter";
 import "./styles.css";
+import "./profile.css";
 import { useMemo } from "react";
 import { App } from "./App";
 import { ApiContext, createApi } from "./api";

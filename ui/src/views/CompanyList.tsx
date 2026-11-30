@@ -17,6 +17,14 @@ export function CompanyList({ onOpen }: { onOpen: (number: string) => void }) {
     <section className="inf-page">
       <header className="inf-page-head">
         <h1>Companies <span className="inf-muted inf-h-count">{data ? rows.length : ""}</span></h1>
+        {data?.output_dir && (
+          <div className="inf-filebar">
+            <span className="inf-muted inf-small">Profiles are saved in</span>
+            <code className="inf-path">{data.output_dir}</code>
+            <span className="inf-grow" />
+            <button className="inf-link inf-small" onClick={() => api.revealOutput().catch(() => {})}>Open folder</button>
+          </div>
+        )}
       </header>
       <div className="inf-row inf-block">
         <input className="inf-input inf-grow" placeholder="Search name, number, sector or parent" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />

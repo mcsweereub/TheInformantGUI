@@ -62,7 +62,7 @@ function Toggle({ label, hint, checked, onChange }: { label: string; hint: strin
 }
 
 /** Searchable combobox over Claude + installed Ollama models. */
-function ModelPicker({ list, value, disabled, onChange }: { list?: ModelList; value: ModelChoice | null; disabled: boolean; onChange: (m: ModelChoice) => void }) {
+export function ModelPicker({ list, value, disabled, onChange }: { list?: ModelList; value: ModelChoice | null; disabled: boolean; onChange: (m: ModelChoice) => void }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const [hi, setHi] = useState(0);

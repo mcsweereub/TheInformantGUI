@@ -32,6 +32,30 @@ Python, some C#) via the manifest `backend.kind`.
   Web search toggle defaults OFF (Tavily allowance). Font: Inter via @fontsource-variable/inter
   (bundled, no CDN). `standalone.css` (main.tsx only) removes the body margin; the module never
   styles html/body.
+- Company profile = `views/CompanyCard.tsx` shell + one file per tab in `views/company/` (Overview,
+  Timeline, Financials, People, Market, Records, Sources, JsonView; shared blocks in `parts.tsx`).
+  Tabs only render when `hasX(p)` finds data. `profileWarnings` explains thin profiles (LLM failure
+  from `website.notes`, outdated schema, `unreadable_sections`, PDF-only accounts).
+  `/api/companies/{n}` returns `path` + `unreadable_sections` (raw sections the lenient loader
+  dropped); `/raw` serves the file as written; `/reveal` + `/api/output/reveal` open Explorer
+  (paths only via the index, checked inside the output folder).
+- Data issues: `api/issues.py` `data_issues()` classifies every `notes` entry (error = a step
+  failed, warning = skipped/capped/doubtful, info; "no X found" is info) and adds checks (LLM
+  failure reason, old schema, unreadable sections, PDF-only accounts, web mentions not naming the
+  company, stale insights). Returned by `/api/companies/{n}` (`issues`) and in a lookup job's
+  result (`issues`, `errors`, `warnings`). UI: red banner + "Data issues" tab; lookup page shows
+  failed stages in solid red with reasons, and re-shows a lookup that finished in the last 15 min.
+- Jobs have a `kind` (lookup | insights), one shared single-worker queue. Insights:
+  `POST /api/companies/{n}/insights {options: {model}}` -> TheInformant `generate_insights` +
+  `save_insights` (writes only the `insights` key into the saved JSON). ~3 min with qwen3:4b.
+- Company tabs: "Open in tab" pins a company to a strip at the top (localStorage
+  `informant.pinned`), kept until closed with ×.
+- Timeline colours: the dataviz reference categorical palette, first 7 slots in fixed order,
+  validated light (#fff) and dark (#191b1f) with validate_palette.js; every event also shows its
+  type as text (light-mode contrast WARN for 4 slots needs that).
+- Network: each edge type has a unique colour/dash/arrow (`EDGE_TYPES` in encoding.ts); labels
+  are screen-constant (font / zoom); positions in localStorage `informant.graph.positions.v2`.
+- `displayName()` title-cases ALL-CAPS register names; `personName()` flips "SURNAME, Forenames".
 - "Outdated profile" = `schema_version != current_schema` (from the company endpoint), not
   missing sections: small companies have no turnover, PDF-only accounts have no figures.
 - `informant-gui up|down|status|run`. `up` spawns `pythonw -m informant_gui.desktop run` detached

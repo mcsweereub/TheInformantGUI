@@ -72,14 +72,22 @@ export interface ProgressEvent {
   ts: string;
 }
 
+export interface DataIssue {
+  severity: "error" | "warning" | "info";
+  section: string;
+  title: string;
+  detail?: string | null;
+}
+
 export interface Job {
   id: string;
+  kind?: "lookup" | "insights";
   query: string;
   status: "queued" | "running" | "done" | "failed";
   created_at?: string;
   started_at?: string | null;
   finished_at?: string | null;
-  result?: { company_number?: string; name?: string; changes?: number | null } | null;
+  result?: { company_number?: string; name?: string; changes?: number | null; issues?: DataIssue[]; errors?: number; warnings?: number; insights?: number; notes?: string[] } | null;
   error?: { code: string; message: string } | null;
   last_event?: ProgressEvent | null;
 }

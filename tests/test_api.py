@@ -165,3 +165,22 @@ def test_quit_endpoint_needs_token_and_calls_launcher(folder):
 
 def test_quit_endpoint_absent_without_launcher(client):
     assert client.post("/api/quit", headers=AUTH).status_code in (404, 405)
+
+
+def test_company_reports_path_and_raw_json(client, folder):
+    body = client.get("/api/companies/00000001", headers=AUTH).json()
+    assert body["path"].endswith(body["file"]) and body["unreadable_sections"] == []
+    raw = client.get("/api/companies/00000001/raw", headers=AUTH).json()
+    assert raw["json"]["identity"]["name"] == "ALPHA HOLDINGS LIMITED" and raw["bytes"] > 0
+    assert client.get("/api/companies/99999999/raw", headers=AUTH).status_code == 404
+
+
+def test_unreadable_sections_lists_old_data_the_model_dropped(tmp_path):
+    import json
+
+    from informant_gui.api.app import unreadable_sections
+
+    f = tmp_path / "p.json"
+    f.write_text(json.dumps({"news": [{"title": "old list form"}], "products": [], "identity": {"name": "X"}}))
+    dumped = {"news": {"items": [], "sources": []}, "products": [], "identity": {"name": "X"}}
+    assert unreadable_sections(f, dumped) == ["news"]

@@ -1,4 +1,5 @@
-"""Background lookups: one at a time (the LLM runs on the CPU), progress kept per job."""
+"""Background jobs (lookups and insights): one at a time (the LLM runs on the CPU), progress
+kept per job."""
 
 from __future__ import annotations
 
@@ -16,9 +17,12 @@ from typing import Any
 from informant.errors import InformantError
 from informant.progress import ProgressEvent, emit
 
+from .issues import data_issues
+
 # Options the GUI may pass through to research_company (everything else is refused).
 LOOKUP_OPTIONS = {"website", "web", "llm", "max_pages", "registry", "news", "wikipedia",
                   "pdf_accounts", "web_search", "refresh", "skip", "llm_strategy", "model"}
+KIND_OPTIONS = {"lookup": LOOKUP_OPTIONS, "insights": {"model"}}
 BACKENDS = ("claude", "ollama")
 
 
@@ -62,6 +66,7 @@ class Job:
     id: str
     query: str
     options: dict[str, Any]
+    kind: str = "lookup"  # lookup | insights
     status: str = "queued"  # queued, running, done, failed
     created_at: str = field(default_factory=_now)
     started_at: str | None = None
@@ -71,7 +76,7 @@ class Job:
     error: dict[str, Any] | None = None
 
     def summary(self) -> dict[str, Any]:
-        return {"id": self.id, "query": self.query, "options": self.options, "status": self.status,
+        return {"id": self.id, "kind": self.kind, "query": self.query, "options": self.options, "status": self.status,
                 "created_at": self.created_at, "started_at": self.started_at, "finished_at": self.finished_at,
                 "result": self.result, "error": self.error,
                 "last_event": self.events[-1] if self.events else None}
@@ -95,29 +100,62 @@ def informant_runner(output_dir: Path) -> Runner:
         emit(progress, "save", "done", str(path), path=str(path))
         number = result.profile.identity.company_number
         comparison = compare_snapshots(path.parent, number) if number else None
+        issues = data_issues(result.profile.model_dump(mode="json"))
         return {"company_number": number, "name": result.profile.identity.name,
                 "matched_by": result.matched_by, "file": path.name,
-                "changes": len(comparison.changes) if comparison else None}
+                "changes": len(comparison.changes) if comparison else None,
+                "issues": [i for i in issues if i["severity"] != "info"][:12],
+                "errors": sum(1 for i in issues if i["severity"] == "error"),
+                "warnings": sum(1 for i in issues if i["severity"] == "warning")}
+
+    return run
+
+
+def insights_runner(output_dir: Path) -> Runner:
+    """Insights on a saved profile (query = company number), written into its JSON file."""
+
+    def run(number: str, options: dict[str, Any], progress: Callable[[ProgressEvent], None]) -> dict[str, Any]:
+        from informant.cache import LlmCache, cache_enabled
+        from informant.errors import NotFoundError
+        from informant.pipeline import generate_insights
+        from informant.storage import load_saved_profile, save_insights
+
+        found = load_saved_profile(output_dir, number)
+        if found is None:
+            raise NotFoundError(f"No saved profile for {number}")
+        profile, _ = found
+        with llm_override(check_model(options.get("model"))):
+            insights = generate_insights(profile, llm_cache=LlmCache() if cache_enabled() else None, progress=progress)
+        if not (insights.summary or insights.items):
+            reason = insights.notes[-1] if insights.notes else "the model returned nothing usable"
+            raise InformantError(f"Insights failed: {reason}. Any earlier insights were kept.")
+        emit(progress, "save", "started", "Saving insights into the profile")
+        path = save_insights(output_dir, number, insights)
+        emit(progress, "save", "done", str(path), path=str(path))
+        return {"company_number": number, "name": profile.identity.name, "insights": len(insights.items),
+                "notes": insights.notes}
 
     return run
 
 
 class JobManager:
-    def __init__(self, runner: Runner, on_saved: Callable[[], None] | None = None):
-        self._runner = runner
+    def __init__(self, runners: Runner | dict[str, Runner], on_saved: Callable[[], None] | None = None):
+        self._runners = runners if isinstance(runners, dict) else {"lookup": runners}
         self._on_saved = on_saved
         self._jobs: dict[str, Job] = {}
         self._lock = threading.Lock()
         self.changed = threading.Condition(self._lock)
         self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="lookup")
 
-    def submit(self, query: str, options: dict[str, Any]) -> Job:
-        unknown = set(options) - LOOKUP_OPTIONS
+    def submit(self, query: str, options: dict[str, Any], kind: str = "lookup") -> Job:
+        if kind not in self._runners:
+            raise ValueError(f"unknown job kind: {kind}")
+        unknown = set(options) - KIND_OPTIONS.get(kind, set())
         if unknown:
-            raise ValueError(f"unknown lookup options: {', '.join(sorted(unknown))}")
+            raise ValueError(f"unknown {kind} options: {', '.join(sorted(unknown))}")
         if "model" in options:
             options = options | {"model": check_model(options["model"])}
-        job = Job(id=uuid.uuid4().hex[:12], query=query, options=options)
+        job = Job(id=uuid.uuid4().hex[:12], query=query, options=options, kind=kind)
         with self._lock:
             self._jobs[job.id] = job
         self._pool.submit(self._run, job)
@@ -150,7 +188,7 @@ class JobManager:
 
         self._record(job, status="running", started_at=_now())
         try:
-            result = self._runner(job.query, job.options, progress)
+            result = self._runners[job.kind](job.query, job.options, progress)
         except InformantError as e:
             self._record(job, status="failed", finished_at=_now(), error={"code": e.code, "message": str(e)})
         except Exception as e:  # noqa: BLE001 - a GUI job must always finish with a status

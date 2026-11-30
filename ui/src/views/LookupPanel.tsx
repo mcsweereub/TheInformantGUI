@@ -37,11 +37,14 @@ export function LookupPanel({ onOpen }: { onOpen: (number: string) => void }) {
   const [err, setErr] = useState<string>();
   const history = useLoad(() => api.lookups(), [active?.status]);
 
-  // Coming back to this page while a lookup runs: pick it up again.
+  // Coming back to this page: pick up a running lookup, or show one that finished in the last
+  // 15 minutes (so a failure that happened while you were elsewhere isn't missed).
   useEffect(() => {
-    if (active) return;
-    const running = history.data?.lookups.find((j) => j.status === "running" || j.status === "queued");
-    if (running) setActive(running);
+    if (active || !history.data) return;
+    const lookups = history.data.lookups.filter((j) => (j.kind ?? "lookup") === "lookup");
+    const recent = (j: Job) => !!j.finished_at && Date.now() - new Date(j.finished_at).getTime() < 15 * 60_000;
+    const pick = lookups.find((j) => j.status === "running" || j.status === "queued") ?? lookups.find(recent);
+    if (pick) setActive(pick);
   }, [history.data]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const busy = active?.status === "running" || active?.status === "queued";
@@ -78,8 +81,10 @@ export function LookupPanel({ onOpen }: { onOpen: (number: string) => void }) {
           <ul className="inf-list">
             {history.data.lookups.map((j) => (
               <li key={j.id}>
-                <span className={`inf-badge ${j.status === "failed" ? "high" : j.status === "done" ? "new" : ""}`}>{j.status}</span>
-                <span className="inf-grow">{j.result?.name ?? j.query}</span>
+                {j.status === "done" && (j.result?.errors ?? 0) > 0
+                  ? <span className="inf-badge high">done · {j.result!.errors} failed</span>
+                  : <span className={`inf-badge ${j.status === "failed" ? "high" : j.status === "done" ? "new" : ""}`}>{j.status}</span>}
+                <span className="inf-grow">{j.kind === "insights" ? "Insights: " : ""}{j.result?.name ?? j.query}</span>
                 {j.result?.company_number && <button className="inf-link" onClick={() => onOpen(j.result!.company_number!)}>Open</button>}
               </li>
             ))}
@@ -98,36 +103,71 @@ export function JobProgress({ job, onUpdate, onOpen }: { job: Job; onUpdate: (j:
   const now = useNow(busy);
 
   useEffect(() => {
-    if (!busy) return;
+    if (!busy) {
+      // Already finished: load its recorded stages once.
+      let live = true;
+      api.lookup(job.id).then((j) => { if (live) { setEvents(j.events ?? []); onUpdate(j); } }, () => {});
+      return () => { live = false; };
+    }
     setEvents([]); // the stream replays every event from the start
     return api.watchLookup(job.id, (e) => setEvents((xs) => [...xs, e]), onUpdate);
   }, [job.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const stages = new Map<string, ProgressEvent>();
   for (const e of events) stages.set(e.stage, e);
+  const failedSteps = [...stages.values()].filter((e) => e.status === "failed");
   const elapsed = job.started_at ? duration(new Date(job.finished_at ?? now).getTime() - new Date(job.started_at).getTime()) : null;
+  const resultErrors = (job.result?.issues ?? []).filter((i) => i.severity === "error");
+  const resultWarnings = (job.result?.issues ?? []).filter((i) => i.severity === "warning");
+  const problems = job.status === "failed" || failedSteps.length > 0 || resultErrors.length > 0;
+  const title = job.kind === "insights" ? `Insights for ${job.result?.name ?? job.query}` : (job.result?.name ?? job.query);
+  const statusText = job.status === "failed" ? "Failed" : job.status === "done" ? (problems ? "Finished with problems" : "Finished") : job.status === "queued" ? "Queued" : "Running";
 
   return (
-    <div className="inf-panel inf-job">
+    <div className={`inf-panel inf-job ${problems ? "has-problems" : ""}`}>
       <div className="inf-row">
-        <strong className="inf-grow">{job.result?.name ?? job.query}</strong>
-        <span className="inf-muted">{job.status}{elapsed ? ` · ${elapsed}` : ""}</span>
+        <strong className="inf-grow">{title}</strong>
+        <span className={`inf-job-status ${problems ? "bad" : job.status}`}>{statusText}{elapsed ? ` · ${elapsed}` : ""}</span>
       </div>
       {stages.size > 0 && (
         <ol className="inf-stages">
           {[...stages.values()].map((e) => (
-            <li key={e.stage} className={e.status} title={e.message ?? ""}>{STAGE_LABELS[e.stage] ?? e.stage.replaceAll("_", " ")}</li>
+            <li key={e.stage} className={e.status} title={e.message ?? ""}>
+              {e.status === "failed" && <span aria-hidden>✕ </span>}{STAGE_LABELS[e.stage] ?? e.stage.replaceAll("_", " ")}
+            </li>
           ))}
           {busy && <li className="pending">…</li>}
         </ol>
       )}
-      <p className="inf-muted inf-small">{events.at(-1)?.message ?? (job.status === "queued" ? "Waiting for the previous lookup to finish" : "")}</p>
+      <p className="inf-muted inf-small">{events.at(-1)?.message ?? (job.status === "queued" ? "Waiting for the previous job to finish" : "")}</p>
+
+      {(failedSteps.length > 0 || job.status === "failed") && (
+        <div className="inf-alert error" role="alert">
+          <strong>{job.status === "failed" ? "This job failed." : `${failedSteps.length} step${failedSteps.length === 1 ? "" : "s"} failed${busy ? " so far" : ""}:`}</strong>
+          <ul>
+            {failedSteps.map((e) => <li key={e.stage}><strong>{STAGE_LABELS[e.stage] ?? e.stage}</strong>: {e.message ?? "no reason given"}</li>)}
+            {job.status === "failed" && <li>{job.error?.message}</li>}
+          </ul>
+        </div>
+      )}
+      {job.status === "done" && resultErrors.length > failedSteps.length && (
+        <div className="inf-alert error">
+          <strong>Problems found in the saved data:</strong>
+          <ul>{resultErrors.map((i, n) => <li key={n}>{i.title}</li>)}</ul>
+        </div>
+      )}
+      {job.status === "done" && resultWarnings.length > 0 && (
+        <details className="inf-job-warnings">
+          <summary>{resultWarnings.length} warning{resultWarnings.length === 1 ? "" : "s"}</summary>
+          <ul>{resultWarnings.map((i, n) => <li key={n}>{i.title}</li>)}</ul>
+        </details>
+      )}
+
       {job.status === "done" && job.result?.company_number && (
         <button onClick={() => onOpen(job.result!.company_number!)}>
           Open {job.result.name}{job.result.changes ? ` · ${job.result.changes} changes since last time` : ""}
         </button>
       )}
-      {job.status === "failed" && <p className="inf-error">{job.error?.message}</p>}
     </div>
   );
 }

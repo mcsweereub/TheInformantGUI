@@ -24,10 +24,15 @@ from informant.storage import compare_snapshots, history_summary, load_index, lo
 from pydantic import BaseModel, Field
 
 from ..hubcontract import HubGuard
-from .jobs import JobManager, Runner, informant_runner
+from .issues import data_issues
+from .jobs import JobManager, Runner, informant_runner, insights_runner
 
 APP_ID = "informant"
 SEARCH_FIELDS = ("name", "company_number", "description", "website", "ultimate_parent")
+
+
+class InsightsRequest(BaseModel):
+    options: dict[str, Any] = Field(default_factory=dict)
 
 
 class LookupRequest(BaseModel):
@@ -124,18 +129,46 @@ def llm_status(probe: OllamaProbe, backend: str | None = None, model: str | None
     return {"backend": backend, "model": model, "ready": True, "problem": None}
 
 
+def _empty(v: Any) -> bool:
+    if isinstance(v, dict):
+        return all(_empty(x) for k, x in v.items() if k != "sources")
+    return v in (None, "", [], {}, 0, False)
+
+
+def unreadable_sections(path: Path, dumped: dict[str, Any]) -> list[str]:
+    """Top-level sections that hold data in the saved file but came back empty after
+    TheInformant's lenient loading (an older schema it can no longer read)."""
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    return sorted(k for k, v in raw.items() if not _empty(v) and _empty(dumped.get(k)))
+
+
+def reveal(path: Path, select: bool) -> dict[str, Any]:
+    if os.name != "nt":
+        raise HTTPException(501, {"code": "unsupported", "message": "Only available on Windows"})
+    import subprocess
+
+    args = ["explorer", f"/select,{path}"] if select else ["explorer", str(path)]
+    subprocess.Popen(args)  # noqa: S603 - path comes from the index, inside the output folder
+    return {"ok": True, "path": str(path)}
+
+
 def _matches(entry: dict[str, Any], q: str) -> bool:
     q = q.lower()
     hay = [str(entry.get(f) or "") for f in SEARCH_FIELDS] + list(entry.get("sectors") or [])
     return any(q in h.lower() for h in hay)
 
 
-def create_app(output_dir: Path, *, runner: Runner | None = None, token: str | None = None,
+def create_app(output_dir: Path, *, runner: Runner | None = None, insights: Runner | None = None,
+               token: str | None = None,
                static_dir: Path | None = None, warm: bool = False,
                on_quit: Callable[[], None] | None = None) -> CORSMiddleware:
     graphs = GraphCache(output_dir)
     ollama = OllamaProbe()
-    jobs = JobManager(runner or informant_runner(output_dir), on_saved=graphs.invalidate)
+    jobs = JobManager({"lookup": runner or informant_runner(output_dir),
+                       "insights": insights or insights_runner(output_dir)}, on_saved=graphs.invalidate)
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
         if warm:
@@ -190,7 +223,18 @@ def create_app(output_dir: Path, *, runner: Runner | None = None, token: str | N
         entries = load_index(output_dir)["companies"] if output_dir.is_dir() else []
         if q:
             entries = [e for e in entries if _matches(e, q)]
-        return {"companies": entries, "count": len(entries), "current_schema": SCHEMA_VERSION}
+        return {"companies": entries, "count": len(entries), "current_schema": SCHEMA_VERSION,
+                "output_dir": str(output_dir)}
+
+    def saved_file(number: str) -> Path:
+        """The saved profile file for a company number, via the folder's index (never a
+        caller-supplied path), checked to sit inside the output folder."""
+        for entry in (load_index(output_dir)["companies"] if output_dir.is_dir() else []):
+            if entry.get("company_number") == number and entry.get("file"):
+                path = (output_dir / entry["file"]).resolve()
+                if path.parent == output_dir.resolve() and path.is_file():
+                    return path
+        raise HTTPException(404, {"code": "not_found", "message": f"No saved profile for {number}"})
 
     @app.get("/api/companies/{number}")
     def company(number: str) -> dict[str, Any]:
@@ -198,8 +242,42 @@ def create_app(output_dir: Path, *, runner: Runner | None = None, token: str | N
         if found is None:
             raise HTTPException(404, {"code": "not_found", "message": f"No saved profile for {number}"})
         profile, path = found
-        return {"file": path.name, "history": history_summary(output_dir, number), "current_schema": SCHEMA_VERSION,
-                "profile": profile.model_dump(mode="json")}
+        dumped = profile.model_dump(mode="json")
+        unreadable = unreadable_sections(path, dumped)
+        return {"file": path.name, "path": str(path.resolve()), "output_dir": str(output_dir),
+                "history": history_summary(output_dir, number), "current_schema": SCHEMA_VERSION,
+                "unreadable_sections": unreadable, "profile": dumped,
+                "issues": data_issues(dumped, current_schema=SCHEMA_VERSION, unreadable=unreadable)}
+
+    @app.post("/api/companies/{number}/insights", status_code=202)
+    def start_insights(number: str, req: InsightsRequest) -> dict[str, Any]:
+        """Write insights on the saved profile with the LLM (queued like a lookup)."""
+        saved_file(number)  # 404 if there's no saved profile
+        try:
+            return jobs.submit(number, req.options, kind="insights").summary()
+        except ValueError as e:
+            raise HTTPException(422, {"code": "bad_options", "message": str(e)}) from e
+
+    @app.get("/api/companies/{number}/raw")
+    def company_raw(number: str) -> dict[str, Any]:
+        """The saved file exactly as written (older schemas included), not the re-validated profile."""
+        path = saved_file(number)
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as e:
+            raise HTTPException(500, {"code": "unreadable", "message": str(e)}) from e
+        return {"file": path.name, "path": str(path), "bytes": path.stat().st_size, "json": data}
+
+    @app.post("/api/companies/{number}/reveal", status_code=202)
+    def reveal_company(number: str) -> dict[str, Any]:
+        """Show the saved file in Windows Explorer (local desktop action)."""
+        return reveal(saved_file(number), select=True)
+
+    @app.post("/api/output/reveal", status_code=202)
+    def reveal_output() -> dict[str, Any]:
+        if not output_dir.is_dir():
+            raise HTTPException(404, {"code": "not_found", "message": f"{output_dir} doesn't exist yet"})
+        return reveal(output_dir.resolve(), select=False)
 
     @app.get("/api/companies/{number}/changes")
     def changes(number: str) -> dict[str, Any]:

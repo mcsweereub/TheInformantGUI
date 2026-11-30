@@ -1,208 +1,144 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useApi, useLoad } from "../api";
-import { money, num } from "../encoding";
+import { displayName, money, num } from "../encoding";
 import { StatusDot } from "./CompanyList";
+import { Financials, hasFinancials } from "./company/Financials";
+import { JsonView } from "./company/JsonView";
+import { hasMarket, Market } from "./company/Market";
+import { InsightsTab } from "./company/InsightsTab";
+import { Issues } from "./company/Issues";
+import { Overview } from "./company/Overview";
+import { fmtDate, label } from "./company/parts";
+import { hasPeople, People } from "./company/People";
+import { hasRecords, Records } from "./company/Records";
+import { Sources } from "./company/Sources";
+import { Timeline, timelineEvents } from "./company/Timeline";
 
-// Layout follows "story first, detail on demand": a handful of headline facts (chunking),
-// the narrative summary + timeline, then collapsible sections. Every number gets a picture
-// (sparkline) next to it (dual coding), and every section shows where it came from.
+// Layout: identity and a few headline facts first (chunking), the story next (Overview), then
+// one tab per kind of detail. Tabs only appear when the profile holds data for them.
 
-// In order of preference; only figures the company actually reports are drawn (small
-// companies filing "total exemption" accounts have no turnover or profit).
-const FIGURES = [
-  ["turnover", "Turnover"],
-  ["profit_loss", "Profit after tax"],
-  ["net_assets", "Net assets"],
-  ["cash", "Cash"],
-  ["employees", "Employees"],
-  ["current_assets", "Current assets"],
-  ["equity", "Equity"],
-] as const;
-const MAX_FIGURES = 4;
+type Tab = "overview" | "insights" | "timeline" | "financials" | "people" | "market" | "records" | "issues" | "sources" | "json";
 
-export function CompanyCard({ number, onNetwork }: { number: string; onNetwork: () => void }) {
+export function CompanyCard({ number, onNetwork, onOpen, onPin, pinned, onRecheck }: {
+  number: string; onNetwork: () => void; onOpen?: (n: string) => void;
+  onPin?: (number: string, name: string) => void; pinned?: boolean; onRecheck?: () => void;
+}) {
   const api = useApi();
-  const { data, error, loading } = useLoad(() => api.company(number), [number]);
+  const { data, error, loading, reload } = useLoad(() => api.company(number), [number]);
   const changes = useLoad(() => api.changes(number), [number]);
+  const [tab, setTab] = useState<Tab>("overview");
+  const [msg, setMsg] = useState<string>();
+  useEffect(() => setTab("overview"), [number]);
 
-  if (error) return <p className="inf-error">{error}</p>;
-  if (loading || !data) return <p className="inf-muted">Loading…</p>;
+  if (error) return <div className="inf-page"><p className="inf-error">{error}</p></div>;
+  if (loading || !data) return <div className="inf-page"><p className="inf-muted">Loading…</p></div>;
   const p = data.profile;
   const id = p.identity ?? {};
-  const periods: any[] = [...(p.financials?.periods ?? [])].reverse(); // oldest first for charts
-  const latest = periods.at(-1);
+  const latest = p.financials?.periods?.[0];
   const chain: any[] = [...(p.ownership?.parents ?? [])].sort((a, b) => a.level - b.level);
-  // Same fallback as TheInformant's graph: with no PSC chain, current corporate PSCs are owners.
   const corporatePsc = (p.people?.significant_control ?? []).find((x: any) => !x.ceased_on && String(x.kind ?? "").includes("corporate"));
-  const parentName: string | undefined = (chain.find((x) => x.is_ultimate) ?? chain.at(-1))?.name ?? corporatePsc?.name;
-  const officers: any[] = (p.people?.officers ?? []).filter((o: any) => !o.resigned_on);
-  const filings: any[] = p.filings?.recent ?? [];
-  const outdated = !!data.current_schema && p.schema_version !== data.current_schema;
+  const owner: string | undefined = (chain.find((x) => x.is_ultimate) ?? chain.at(-1))?.name ?? corporatePsc?.name;
   const flags: any[] = p.risk?.flags ?? [];
+  const issues = data.issues ?? [];
+  const errors = issues.filter((i) => i.severity === "error");
+  const warningCount = issues.filter((i) => i.severity === "warning").length;
   const changeList: any[] = changes.data?.changes?.changes ?? [];
+  const sector = (p.classification?.sectors ?? []).slice(0, 2).join(", ") || p.classification?.sic_codes?.[0]?.description || (p.classification?.sic_codes?.[0] ? `SIC ${p.classification.sic_codes[0].code}` : "—");
+
+  const reveal = async () => {
+    try { await api.reveal(number); setMsg(undefined); } catch (e) { setMsg(String(e)); }
+  };
+
+  const tabs: [Tab, string, boolean, number?][] = [
+    ["overview", "Overview", true],
+    ["insights", "Generated insights", true, p.insights?.items?.length || undefined],
+    ["timeline", "Timeline", true, timelineEvents(p).length],
+    ["financials", "Financials", hasFinancials(p), p.financials?.periods?.length || undefined],
+    ["people", "People & ownership", hasPeople(p)],
+    ["market", "Market & web", hasMarket(p)],
+    ["records", "Public records", hasRecords(p)],
+    ["issues", "Data issues", true, issues.filter((i) => i.severity !== "info").length || undefined],
+    ["sources", "Sources", true],
+    ["json", "Original JSON", true],
+  ];
 
   return (
     <article className="inf-page inf-card">
       <header className="inf-card-head">
-        <div>
-          <h1>{id.name} <StatusDot status={id.status} /></h1>
-          <div className="inf-muted">
-            {id.company_number} · {id.company_type ?? "company"} · incorporated {id.incorporated_on ?? "—"}
-            {id.website && <> · <a href={id.website} target="_blank" rel="noreferrer">{id.website.replace(/^https?:\/\//, "")}</a></>}
+        <div className="inf-grow">
+          <h1>{displayName(id.name)} <StatusDot status={id.status} /></h1>
+          <div className="inf-muted inf-card-sub">
+            {[id.company_number, id.company_type?.toUpperCase(), id.incorporated_on && `incorporated ${fmtDate(id.incorporated_on)}`, label(id.status)].filter(Boolean).join(" · ")}
+            {id.website && <> · <a href={id.website} target="_blank" rel="noreferrer">{id.website.replace(/^https?:\/\//, "").replace(/\/$/, "")}</a></>}
           </div>
         </div>
-        <button onClick={onNetwork}>Show in network</button>
+        <div className="inf-row">
+          {onPin && (pinned
+            ? <span className="inf-badge accent" title="This company has its own tab at the top">In a tab</span>
+            : <button onClick={() => onPin(number, displayName(id.name))} title="Keep this company in a tab at the top of the app">Open in tab</button>)}
+          <button onClick={() => setTab("json")}>Original JSON</button>
+          <button onClick={onNetwork}>Show in network</button>
+        </div>
       </header>
 
-      {/* 1. Headline facts: deliberately few */}
+      <div className="inf-filebar">
+        <span className="inf-muted inf-small">Saved</span>
+        <code className="inf-path" title={data.path}>{data.path ?? data.file}</code>
+        <span className="inf-muted inf-small">· researched {fmtDate(p.generated_at)}{data.history?.lookups ? ` · ${data.history.lookups} lookup${data.history.lookups === 1 ? "" : "s"} kept` : ""}</span>
+        <span className="inf-grow" />
+        <button className="inf-link inf-small" onClick={reveal}>Show in folder</button>
+      </div>
+      {msg && <p className="inf-error inf-small">{msg}</p>}
+
       <dl className="inf-headline">
-        <Fact label="Sector">{(p.classification?.sectors ?? []).slice(0, 2).join(", ") || sic(p.classification?.sic_codes?.[0])}</Fact>
-        <Fact label="Owner">{parentName ?? "None recorded"}</Fact>
+        <Fact label="Sector">{sector}</Fact>
+        <Fact label="Owner">{owner ? displayName(owner) : "None recorded"}</Fact>
         <Fact label="Turnover">{money(latest?.turnover)}</Fact>
-        <Fact label="Employees">{num(latest?.employees)}</Fact>
-        <Fact label="Risk flags">{flags.length ? `${flags.filter((f) => f.severity === "high").length} high / ${flags.length}` : "None"}</Fact>
+        <Fact label="Employees">{num(latest?.employees ?? p.wikipedia?.employees)}</Fact>
+        <Fact label="Risk flags">{flags.length ? <><span className={flags.some((f) => f.severity === "high") ? "inf-text-high" : ""}>{flags.filter((f) => f.severity === "high").length} high</span> / {flags.length}</> : "None"}</Fact>
       </dl>
 
-      {outdated && (
-        <aside className="inf-notice">
-          Saved by an older version of TheInformant (schema {p.schema_version}; current {data.current_schema}), so some
-          sections may be missing. Run a new lookup to bring it up to date.
-        </aside>
+      {errors.length > 0 ? (
+        <div className="inf-alert error" role="alert">
+          <strong>{errors.length === 1 ? "A step failed" : `${errors.length} steps failed`} during this lookup:</strong>{" "}
+          {errors.slice(0, 3).map((e) => e.title).join("; ")}{errors.length > 3 ? "; …" : ""}.{" "}
+          <button className="inf-link" onClick={() => setTab("issues")}>See all data issues</button>
+        </div>
+      ) : warningCount > 0 && (
+        <div className="inf-alert warning">
+          {warningCount} warning{warningCount === 1 ? "" : "s"} about this data. <button className="inf-link" onClick={() => setTab("issues")}>See data issues</button>
+        </div>
       )}
-      {!periods.length && p.financials?.latest_filing_format === "pdf" && (
-        <aside className="inf-notice">The latest accounts are PDF-only, and no figures were read from them (PDF accounts were off or failed for this lookup).</aside>
-      )}
-
-      {changeList.length > 0 && (
-        <aside className="inf-changes">
-          <strong>Since the previous lookup</strong>
-          <ul>{changeList.slice(0, 6).map((c, i) => <li key={i}>{c.summary}</li>)}</ul>
-        </aside>
-      )}
-
-      {/* 2. The story */}
-      {(id.description || p.website?.meta_description) && <p className="inf-lede">{id.description ?? p.website.meta_description}</p>}
-      {p.history?.length > 0 && (
-        <ol className="inf-timeline">
-          {p.history.map((m: any, i: number) => (
-            <li key={i}><span className="inf-year">{m.year}</span>{m.event}</li>
-          ))}
-        </ol>
-      )}
-
-      {/* 3. Detail on demand */}
-      {periods.length > 0 && (
-        <Section title="Financials" sources={p.financials?.sources} open>
-          <div className="inf-multiples">
-            {FIGURES.filter(([key]) => periods.some((x) => x[key] != null)).slice(0, MAX_FIGURES).map(([key, label]) => (
-              <Spark key={key} label={label} values={periods.map((x) => x[key] ?? null)} years={periods.map((x) => String(x.period_end).slice(0, 4))} format={key === "employees" ? num : money} />
-            ))}
-          </div>
-          <p className="inf-muted">Figures read via: {[...new Set(periods.map((x) => x.method ?? "ixbrl"))].join(", ")}</p>
-        </Section>
-      )}
-
       {flags.length > 0 && (
-        <Section title={`Risk (${flags.length})`} sources={p.risk?.sources}>
-          <ul className="inf-flags">
-            {flags.map((f, i) => (
-              <li key={i} className={f.severity}><strong>{f.message}</strong>{f.evidence && <div className="inf-muted">{f.evidence}</div>}</li>
-            ))}
-          </ul>
-        </Section>
+        <ul className="inf-flags inf-flags-top">
+          {flags.map((f, i) => <li key={i} className={f.severity}><strong>{label(f.severity)}:</strong> {f.message}{f.evidence && <span className="inf-muted inf-small"> · {f.evidence}</span>}</li>)}
+        </ul>
       )}
 
-      {p.key_facts?.length > 0 && (
-        <Section title="Key facts">
-          <ul>{p.key_facts.map((k: any, i: number) => <li key={i}>{k.text}</li>)}</ul>
-        </Section>
-      )}
+      <nav className="inf-tabs" role="tablist">
+        {tabs.filter(([, , show]) => show).map(([t, l, , count]) => (
+          <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>
+            {l}{count ? <span className={`inf-tab-count ${t === "issues" && errors.length ? "error" : ""}`}>{count}</span> : null}
+          </button>
+        ))}
+      </nav>
 
-      {(p.ownership?.parents?.length ?? 0) > 0 && (
-        <Section title="Ownership chain" sources={p.ownership?.sources}>
-          <ol className="inf-chain">
-            {[...p.ownership.parents].reverse().map((o: any, i: number) => (
-              <li key={i}>{o.name}{o.company_number ? ` (${o.company_number})` : ""}</li>
-            ))}
-            <li><strong>{id.name}</strong></li>
-          </ol>
-        </Section>
-      )}
-      {p.products?.length > 0 && (
-        <Section title={`Products (${p.products.length})`}>
-          <ul className="inf-pills">{p.products.map((x: any, i: number) => <li key={i} title={x.description ?? ""}>{x.name}</li>)}</ul>
-        </Section>
-      )}
-
-      {filings.length > 0 && (
-        <Section title={`Recent filings (${filings.length})`} sources={p.filings?.sources}>
-          <ol className="inf-timeline compact">
-            {filings.slice(0, 15).map((f, i) => (
-              <li key={i}><span className="inf-year">{f.date ?? "—"}</span>{f.description ?? f.type}{f.category && <span className="inf-muted"> · {f.category}</span>}</li>
-            ))}
-          </ol>
-        </Section>
-      )}
-
-      {officers.length > 0 && (
-        <Section title={`Current officers (${officers.length})`} sources={p.people?.sources}>
-          {/* Registry data only, name and role (TheInformant's ground rules). */}
-          <ul>{officers.map((o, i) => <li key={i}>{o.name} <span className="inf-muted">· {o.role}{o.appointed_on ? ` since ${String(o.appointed_on).slice(0, 4)}` : ""}</span></li>)}</ul>
-        </Section>
-      )}
-
-      {(p.tech_stack?.length > 0 || p.locations?.length > 0) && (
-        <Section title="Footprint" sources={p.website?.sources}>
-          {p.tech_stack?.length > 0 && <><h4>Website technology</h4><ul className="inf-pills">{p.tech_stack.map((t: string) => <li key={t}>{t}</li>)}</ul></>}
-          {p.locations?.length > 0 && <><h4>Locations</h4><ul>{p.locations.map((l: any, i: number) => <li key={i}>{[...(l.address_lines ?? []), l.locality, l.postal_code].filter(Boolean).join(", ")} <span className="inf-muted">· {String(l.kind).replace("_", " ")}</span></li>)}</ul></>}
-        </Section>
-      )}
+      <div className="inf-tab-panel" role="tabpanel">
+        {tab === "overview" && <Overview p={p} changes={changeList} />}
+        {tab === "insights" && <InsightsTab number={number} p={p} onSaved={reload} />}
+        {tab === "issues" && <Issues issues={issues} onRecheck={onRecheck} />}
+        {tab === "timeline" && <Timeline p={p} />}
+        {tab === "financials" && <Financials p={p} />}
+        {tab === "people" && <People p={p} onOpen={(n) => onOpen?.(n)} />}
+        {tab === "market" && <Market p={p} />}
+        {tab === "records" && <Records p={p} />}
+        {tab === "sources" && <Sources p={p} />}
+        {tab === "json" && <JsonView number={number} onReveal={reveal} />}
+      </div>
     </article>
   );
 }
 
-const SOURCE_NAMES: Record<string, string> = { companies_house: "Companies House", gleif: "GLEIF", llm_extraction: "LLM", electoral_commission: "Electoral Commission", land_registry: "HM Land Registry", contracts_finder: "Contracts Finder", wikipedia: "Wikipedia", wikidata: "Wikidata", website: "Website" };
-const sourceName = (n: string) => SOURCE_NAMES[n] ?? n.replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase());
-
-const sic = (s?: { code: string; description?: string | null }) => (s ? s.description ?? `SIC ${s.code}` : "—");
-
-function Fact({ label, children }: { label: string; children: ReactNode }) {
-  return <div><dt>{label}</dt><dd>{children}</dd></div>;
-}
-
-function Section({ title, sources, open = false, children }: { title: string; sources?: any[]; open?: boolean; children: ReactNode }) {
-  const [isOpen, setOpen] = useState(open);
-  return (
-    <section className="inf-section">
-      <button className="inf-section-head" onClick={() => setOpen(!isOpen)} aria-expanded={isOpen}>
-        <span>{isOpen ? "▾" : "▸"} {title}</span>
-        {sources?.length ? <span className="inf-sources">{[...new Set(sources.map((s) => sourceName(s.name)))].join(" · ")}</span> : null}
-      </button>
-      {isOpen && <div className="inf-section-body">{children}</div>}
-    </section>
-  );
-}
-
-function Spark({ label, values, years, format }: { label: string; values: (number | null)[]; years: string[]; format: (v?: number | null) => string }) {
-  const pts = values.map((v, i) => [i, v] as const).filter((p): p is readonly [number, number] => p[1] != null);
-  const last = pts.at(-1)?.[1];
-  const W = 160, H = 40;
-  let path = "";
-  if (pts.length > 1) {
-    const ys = pts.map((p) => p[1]);
-    const min = Math.min(...ys), max = Math.max(...ys), span = max - min || 1;
-    const x = (i: number) => (i / (values.length - 1)) * (W - 8) + 4;
-    const y = (v: number) => H - 4 - ((v - min) / span) * (H - 8);
-    path = pts.map(([i, v], k) => `${k ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
-  }
-  return (
-    <figure className="inf-spark">
-      <figcaption>{label}</figcaption>
-      <div className="inf-spark-value">{format(last)}</div>
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${label} ${years[0]}–${years.at(-1)}`}>
-        {path && <path d={path} fill="none" stroke="currentColor" strokeWidth="2" />}
-      </svg>
-      <div className="inf-muted inf-spark-range">{years[0]}–{years.at(-1)}</div>
-    </figure>
-  );
+function Fact({ label: l, children }: { label: string; children: ReactNode }) {
+  return <div><dt>{l}</dt><dd>{children}</dd></div>;
 }

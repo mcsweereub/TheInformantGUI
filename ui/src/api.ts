@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState } from "react";
-import type { CompanyEntry, GraphData, Job, ModelChoice, ModelList, ProgressEvent, ReadyStatus } from "./types";
+import type { CompanyEntry, DataIssue, GraphData, Job, ModelChoice, ModelList, ProgressEvent, ReadyStatus } from "./types";
 
 export function createApi(base: string, token?: string) {
   const headers: Record<string, string> = token ? { "X-Hub-Token": token } : {};
@@ -10,17 +10,37 @@ export function createApi(base: string, token?: string) {
     return r.json() as Promise<T>;
   }
 
+  async function post(path: string): Promise<void> {
+    const r = await fetch(base + path, { method: "POST", headers });
+    if (!r.ok) throw new Error(`${r.status} ${(await r.text()).slice(0, 200)}`);
+  }
+
   return {
     companies: (q?: string) =>
-      get<{ companies: CompanyEntry[]; current_schema?: string }>(`/api/companies${q ? `?q=${encodeURIComponent(q)}` : ""}`),
-    company: (n: string) => get<{ profile: any; history: any; current_schema?: string }>(`/api/companies/${encodeURIComponent(n)}`),
+      get<{ companies: CompanyEntry[]; current_schema?: string; output_dir?: string }>(`/api/companies${q ? `?q=${encodeURIComponent(q)}` : ""}`),
+    company: (n: string) =>
+      get<{ profile: any; history: any; current_schema?: string; file: string; path?: string; output_dir?: string; unreadable_sections?: string[]; issues?: DataIssue[] }>(
+        `/api/companies/${encodeURIComponent(n)}`),
+    raw: (n: string) => get<{ file: string; path: string; bytes: number; json: unknown }>(`/api/companies/${encodeURIComponent(n)}/raw`),
+    reveal: (n: string) => post(`/api/companies/${encodeURIComponent(n)}/reveal`),
+    revealOutput: () => post("/api/output/reveal"),
     changes: (n: string) => get<{ changes: any }>(`/api/companies/${encodeURIComponent(n)}/changes`),
     graph: (focus?: string, hops = 2) =>
       get<GraphData>(focus ? `/api/graph?focus=${encodeURIComponent(focus)}&hops=${hops}` : "/api/graph"),
     lookups: () => get<{ lookups: Job[] }>("/api/lookups"),
+    lookup: (id: string) => get<Job & { events: ProgressEvent[] }>(`/api/lookups/${id}`),
     status: (m?: ModelChoice | null) =>
       get<ReadyStatus>(m ? `/api/status?backend=${m.backend}&model=${encodeURIComponent(m.model)}` : "/api/status"),
     models: () => get<ModelList>("/api/models"),
+    async startInsights(number: string, options: Record<string, unknown>): Promise<Job> {
+      const r = await fetch(`${base}/api/companies/${encodeURIComponent(number)}/insights`, {
+        method: "POST",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify({ options }),
+      });
+      if (!r.ok) throw new Error(`${r.status} ${(await r.text()).slice(0, 200)}`);
+      return r.json();
+    },
     async startLookup(query: string, options: Record<string, unknown>): Promise<Job> {
       const r = await fetch(base + "/api/lookups", {
         method: "POST",
