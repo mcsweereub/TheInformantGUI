@@ -5,7 +5,7 @@
   "type": "module",
   "description": "TheInformant UI: a standalone app (dist/) and a hub module (dist-module/).",
   "main": "dist-module/informant-ui.js",
-  "types": "src/module.tsx",
+  "types": "src/app/module.tsx",
   "exports": {
     ".": "./dist-module/informant-ui.js",
     "./style.css": "./dist-module/informant-ui.css"
@@ -13,7 +13,9 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build && vite build --mode module",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "format": "prettier --write src",
+    "format:check": "prettier --check src"
   },
   "peerDependencies": {
     "react": "^19.0.0",
@@ -29,6 +31,7 @@
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^5.0.0",
+    "prettier": "3.10.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "typescript": "^5.7.0",

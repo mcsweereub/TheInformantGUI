@@ -1,49 +1,216 @@
 /* Theme package styles: the appearance drawer and themed scrollbars. Uses --hub-* only. */
 
 /* thin scrollbars that take the theme's colours (Edge WebView2 / Chromium and Firefox) */
-.inf, .inf * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--hub-muted) 45%, transparent) transparent; }
-.inf ::-webkit-scrollbar { width: 10px; height: 8px; }
-.inf ::-webkit-scrollbar-track { background: transparent; }
-.inf ::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--hub-muted) 35%, transparent); border-radius: 99px; border: 2px solid transparent; background-clip: padding-box; }
-.inf ::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--hub-muted) 60%, transparent); background-clip: padding-box; }
-.inf ::-webkit-scrollbar-corner { background: transparent; }
-
-.inf-settings-backdrop { position: fixed; inset: 0; z-index: 100; background: color-mix(in srgb, #000 28%, transparent); display: flex; }
-.inf-settings {
-  width: min(560px, 100vw); height: 100%; overflow: auto; background: var(--hub-surface); color: var(--hub-fg);
-  border-right: 1px solid var(--hub-line); box-shadow: 0 0 48px rgb(0 0 0 / .25); padding: 0 28px 40px;
-  animation: inf-slide-in .18s ease-out;
+.inf,
+.inf * {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--hub-muted) 45%, transparent) transparent;
 }
-@keyframes inf-slide-in { from { transform: translateX(-24px); opacity: 0; } }
-.inf-settings-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; padding: 22px 0 14px; background: var(--hub-surface); border-bottom: 1px solid var(--hub-line); }
-.inf-settings-head h2 { font-family: var(--hub-font-heading); font-size: 20px; margin: 0; }
-.inf-settings section { padding: 22px 0; border-bottom: 1px solid var(--hub-line); }
-.inf-settings section:last-child { border-bottom: 0; }
-.inf-settings section > h4, .inf-settings section > .inf-row > h4 { margin: 0 0 12px; }
-.inf-settings-actions { margin-top: 12px; }
-.inf .inf-danger-btn { color: var(--hub-danger); }
+.inf ::-webkit-scrollbar {
+  width: 10px;
+  height: 8px;
+}
+.inf ::-webkit-scrollbar-track {
+  background: transparent;
+}
+.inf ::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--hub-muted) 35%, transparent);
+  border-radius: 99px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+.inf ::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--hub-muted) 60%, transparent);
+  background-clip: padding-box;
+}
+.inf ::-webkit-scrollbar-corner {
+  background: transparent;
+}
 
-.inf-theme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
-.inf .inf-theme-card { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px; border: 2px solid; border-radius: 10px; text-align: left; }
-.inf .inf-theme-card:hover:not(:disabled) { filter: brightness(0.98); }
-.inf .inf-theme-card.on { box-shadow: 0 0 0 3px color-mix(in srgb, var(--hub-accent) 25%, transparent); }
-.inf-theme-swatches { display: flex; gap: 3px; }
-.inf-theme-swatches i { width: 14px; height: 14px; border-radius: 4px; border: 1px solid transparent; }
-.inf-theme-name { font-weight: 600; font-size: 13px; }
-.inf-theme-meta { font-size: 11.5px; text-transform: capitalize; }
+.inf-settings-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: color-mix(in srgb, #000 28%, transparent);
+  display: flex;
+}
+.inf-settings {
+  width: min(560px, 100vw);
+  height: 100%;
+  overflow: auto;
+  background: var(--hub-surface);
+  color: var(--hub-fg);
+  border-right: 1px solid var(--hub-line);
+  box-shadow: 0 0 48px rgb(0 0 0 / 0.25);
+  padding: 0 28px 40px;
+  animation: inf-slide-in 0.18s ease-out;
+}
+@keyframes inf-slide-in {
+  from {
+    transform: translateX(-24px);
+    opacity: 0;
+  }
+}
+.inf-settings-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  padding: 22px 0 14px;
+  background: var(--hub-surface);
+  border-bottom: 1px solid var(--hub-line);
+}
+.inf-settings-head h2 {
+  font-family: var(--hub-font-heading);
+  font-size: 20px;
+  margin: 0;
+}
+.inf-settings section {
+  padding: 22px 0;
+  border-bottom: 1px solid var(--hub-line);
+}
+.inf-settings section:last-child {
+  border-bottom: 0;
+}
+.inf-settings section > h4,
+.inf-settings section > .inf-row > h4 {
+  margin: 0 0 12px;
+}
+.inf-settings-actions {
+  margin-top: 12px;
+}
+.inf .inf-danger-btn {
+  color: var(--hub-danger);
+}
 
-.inf-check-row { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; cursor: pointer; }
-.inf-check-row input { accent-color: var(--hub-accent); width: 16px; height: 16px; }
+.inf-theme-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+}
+.inf .inf-theme-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px;
+  border: 2px solid;
+  border-radius: 10px;
+  text-align: left;
+}
+.inf .inf-theme-card:hover:not(:disabled) {
+  filter: brightness(0.98);
+}
+.inf .inf-theme-card.on {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--hub-accent) 25%, transparent);
+}
+.inf-theme-swatches {
+  display: flex;
+  gap: 3px;
+}
+.inf-theme-swatches i {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  border: 1px solid transparent;
+}
+.inf-theme-name {
+  font-weight: 600;
+  font-size: 13px;
+}
+.inf-theme-meta {
+  font-size: 11.5px;
+  text-transform: capitalize;
+}
 
-.inf-color-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
-.inf-color-field { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border: 1px solid var(--hub-line); border-radius: 8px; background: var(--hub-bg); min-width: 0; }
-.inf-color-field input[type="color"] { flex: none; width: 34px; height: 34px; padding: 0; border: 1px solid var(--hub-line); border-radius: 8px; background: none; cursor: pointer; }
-.inf-color-field input[type="color"]::-webkit-color-swatch-wrapper { padding: 3px; }
-.inf-color-field input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 5px; }
-.inf-color-text { display: flex; flex-direction: column; min-width: 0; }
-.inf-color-label { font-size: 12px; color: var(--hub-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.inf-color-hex { font: 500 13px "Cascadia Code", Consolas, monospace; color: var(--hub-fg); background: none; border: 0; padding: 0; width: 100%; outline: none; }
-.inf-contrast { display: grid; gap: 4px; margin-top: 14px; font-size: 12.5px; }
-.inf-contrast > div { display: flex; justify-content: space-between; padding: 5px 10px; border-radius: 6px; background: var(--hub-bg); }
-.inf-contrast b { margin-left: 6px; color: var(--hub-positive); }
-.inf-contrast .bad b, .inf-contrast .bad { color: var(--hub-danger); }
+.inf-check-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  cursor: pointer;
+}
+.inf-check-row input {
+  accent-color: var(--hub-accent);
+  width: 16px;
+  height: 16px;
+}
+
+.inf-color-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 14px;
+}
+.inf-color-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border: 1px solid var(--hub-line);
+  border-radius: 8px;
+  background: var(--hub-bg);
+  min-width: 0;
+}
+.inf-color-field input[type="color"] {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--hub-line);
+  border-radius: 8px;
+  background: none;
+  cursor: pointer;
+}
+.inf-color-field input[type="color"]::-webkit-color-swatch-wrapper {
+  padding: 3px;
+}
+.inf-color-field input[type="color"]::-webkit-color-swatch {
+  border: 0;
+  border-radius: 5px;
+}
+.inf-color-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.inf-color-label {
+  font-size: 12px;
+  color: var(--hub-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.inf-color-hex {
+  font:
+    500 13px "Cascadia Code",
+    Consolas,
+    monospace;
+  color: var(--hub-fg);
+  background: none;
+  border: 0;
+  padding: 0;
+  width: 100%;
+  outline: none;
+}
+.inf-contrast {
+  display: grid;
+  gap: 4px;
+  margin-top: 14px;
+  font-size: 12.5px;
+}
+.inf-contrast > div {
+  display: flex;
+  justify-content: space-between;
+  padding: 5px 10px;
+  border-radius: 6px;
+  background: var(--hub-bg);
+}
+.inf-contrast b {
+  margin-left: 6px;
+  color: var(--hub-positive);
+}
+.inf-contrast .bad b,
+.inf-contrast .bad {
+  color: var(--hub-danger);
+}

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { useApi, useLoad } from "../../api";
+import { useApi, useLoad } from "../../../api/client";
 
 /** The saved file exactly as written: a collapsible tree, a search, and a raw text view. */
 export function JsonView({ number, onReveal }: { number: string; onReveal: () => void }) {
@@ -23,7 +23,9 @@ export function JsonView({ number, onReveal }: { number: string; onReveal: () =>
   return (
     <div className="inf-json">
       <div className="inf-json-bar">
-        <code className="inf-path" title={data.path}>{data.path}</code>
+        <code className="inf-path" title={data.path}>
+          {data.path}
+        </code>
         <span className="inf-muted inf-small">{(data.bytes / 1024).toFixed(1)} KB</span>
         <span className="inf-grow" />
         <button onClick={onReveal}>Show in folder</button>
@@ -31,21 +33,32 @@ export function JsonView({ number, onReveal }: { number: string; onReveal: () =>
       </div>
       <div className="inf-json-bar">
         <div className="inf-segmented">
-          <button className={mode === "tree" ? "on" : ""} onClick={() => setMode("tree")}>Tree</button>
-          <button className={mode === "text" ? "on" : ""} onClick={() => setMode("text")}>Text</button>
+          <button className={mode === "tree" ? "on" : ""} onClick={() => setMode("tree")}>
+            Tree
+          </button>
+          <button className={mode === "text" ? "on" : ""} onClick={() => setMode("text")}>
+            Text
+          </button>
         </div>
         {mode === "tree" && (
           <>
-            <input className="inf-input inf-json-search" placeholder="Find a key or value" value={q} onChange={(e) => setQ(e.target.value)} />
+            <input
+              className="inf-input inf-json-search"
+              placeholder="Find a key or value"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+            />
             <button onClick={() => setDepth(99)}>Expand all</button>
             <button onClick={() => setDepth(1)}>Collapse</button>
           </>
         )}
       </div>
       <div className="inf-json-body">
-        {mode === "text"
-          ? <pre className="inf-json-text">{text}</pre>
-          : <Node k={null} v={data.json} depth={0} open={depth} q={q.trim().toLowerCase()} key={`${depth}-${q}`} />}
+        {mode === "text" ? (
+          <pre className="inf-json-text">{text}</pre>
+        ) : (
+          <Node k={null} v={data.json} depth={0} open={depth} q={q.trim().toLowerCase()} key={`${depth}-${q}`} />
+        )}
       </div>
     </div>
   );
@@ -68,7 +81,8 @@ function Node({ k, v, depth, open, q }: { k: string | null; v: unknown; depth: n
     const shown = typeof v === "string" ? `"${v}"` : String(v);
     return (
       <div className="inf-jrow" style={{ paddingLeft: depth * 16 }}>
-        {keyEl}{keyEl && <span className="inf-jp">: </span>}
+        {keyEl}
+        {keyEl && <span className="inf-jp">: </span>}
         <span className={`inf-jv ${cls} ${q && shown.toLowerCase().includes(q) ? "hit" : ""}`}>{shown}</span>
       </div>
     );
@@ -83,7 +97,8 @@ function Node({ k, v, depth, open, q }: { k: string | null; v: unknown; depth: n
         {keyEl ?? <span className="inf-jk">profile</span>}
         <span className="inf-muted inf-small"> {summary}</span>
       </div>
-      {expanded && entries.map(([ck, cv]) => <Node key={ck} k={arr ? `${ck}` : ck} v={cv} depth={depth + 1} open={open} q={q} />)}
+      {expanded &&
+        entries.map(([ck, cv]) => <Node key={ck} k={arr ? `${ck}` : ck} v={cv} depth={depth + 1} open={open} q={q} />)}
     </div>
   );
 }

@@ -1,0 +1,89 @@
+"""Which LLMs a lookup can use, and whether the chosen one is ready."""
+
+from __future__ import annotations
+
+import os
+import threading
+import time
+from typing import Any
+
+import httpx
+
+
+class OllamaProbe:
+    """Installed Ollama models, cached briefly. Ollama's /api/tags can take several seconds on a
+    busy laptop (TheInformant's own check gives up after 5 s and reports "not running"), and the
+    UI asks often, so: a longer timeout, one request at a time, and the answer reused for a minute."""
+
+    TTL = 60.0
+    TIMEOUT = 20.0
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._at = -1e9
+        self._models: list[Any] | None = None
+
+    def models(self) -> list[Any] | None:
+        from informant.llm.models import list_ollama_models
+
+        with self._lock:
+            if time.monotonic() - self._at > self.TTL:
+                with httpx.Client(timeout=self.TIMEOUT) as http:
+                    self._models = list_ollama_models(http)
+                self._at = time.monotonic()
+            return self._models
+
+
+def llm_status(probe: OllamaProbe, backend: str | None = None, model: str | None = None) -> dict[str, Any]:
+    """Can this model (default: the configured one) be used right now? Never reveals key values."""
+    from informant.llm.models import current_model
+
+    if not (backend and model):
+        backend, model = current_model()
+    if backend == "claude":
+        has_key = bool(os.environ.get("ANTHROPIC_API_KEY"))
+        return {
+            "backend": backend,
+            "model": model,
+            "ready": has_key,
+            "problem": None if has_key else "ANTHROPIC_API_KEY is not set",
+        }
+    installed = probe.models()
+    if installed is None:
+        return {
+            "backend": backend,
+            "model": model,
+            "ready": False,
+            "problem": "Ollama isn't running: start it, or untick LLM",
+        }
+    if not any(m.model == model or m.model == f"{model}:latest" for m in installed):
+        return {
+            "backend": backend,
+            "model": model,
+            "ready": False,
+            "problem": f"Ollama model {model} isn't installed (ollama pull {model})",
+        }
+    return {"backend": backend, "model": model, "ready": True, "problem": None}
+
+
+def model_list(probe: OllamaProbe) -> dict[str, Any]:
+    """Claude models (paid, need a key) and installed Ollama models (free)."""
+    from informant.llm.models import CLAUDE_MODELS, ModelOption, current_model
+
+    local = probe.models()
+    options = [ModelOption("claude", m, n) for m, n in CLAUDE_MODELS] + (local or [])
+    has_key = bool(os.environ.get("ANTHROPIC_API_KEY"))
+    backend, model = current_model()
+    return {
+        "current": {"backend": backend, "model": model},
+        "ollama_running": local is not None,
+        "models": [
+            {
+                "backend": o.backend,
+                "model": o.model,
+                "notes": o.notes,
+                "available": has_key if o.backend == "claude" else True,
+            }
+            for o in options
+        ],
+    }

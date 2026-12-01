@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { useApi, useLoad } from "../api";
-import { money, num } from "../encoding";
-import type { CompanyEntry } from "../types";
+import { useApi, useLoad } from "../../api/client";
+import { money, num } from "../../lib/encoding";
+import type { CompanyEntry } from "../../api/types";
 
 type SortKey = "name" | "turnover" | "employees" | "generated_at";
 
@@ -16,18 +16,28 @@ export function CompanyList({ onOpen }: { onOpen: (number: string) => void }) {
   return (
     <section className="inf-page">
       <header className="inf-page-head">
-        <h1>Companies <span className="inf-muted inf-h-count">{data ? rows.length : ""}</span></h1>
+        <h1>
+          Companies <span className="inf-muted inf-h-count">{data ? rows.length : ""}</span>
+        </h1>
         {data?.output_dir && (
           <div className="inf-filebar">
             <span className="inf-muted inf-small">Profiles are saved in</span>
             <code className="inf-path">{data.output_dir}</code>
             <span className="inf-grow" />
-            <button className="inf-link inf-small" onClick={() => api.revealOutput().catch(() => {})}>Open folder</button>
+            <button className="inf-link inf-small" onClick={() => api.revealOutput().catch(() => {})}>
+              Open folder
+            </button>
           </div>
         )}
       </header>
       <div className="inf-row inf-block">
-        <input className="inf-input inf-grow" placeholder="Search name, number, sector or parent" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
+        <input
+          className="inf-input inf-grow"
+          placeholder="Search name, number, sector or parent"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          autoFocus
+        />
         <label className="inf-row inf-small inf-muted">
           Sort
           <select className="inf-input" value={sort} onChange={(e) => setSort(e.target.value as SortKey)}>
@@ -53,9 +63,18 @@ export function CompanyList({ onOpen }: { onOpen: (number: string) => void }) {
             </div>
             {c.description && <p className="inf-clamp">{c.description}</p>}
             <dl className="inf-kpis">
-              <div><dt>Turnover</dt><dd>{money(c.turnover)}</dd></div>
-              <div><dt>Net assets</dt><dd>{money(c.net_assets)}</dd></div>
-              <div><dt>Staff</dt><dd>{num(c.employees)}</dd></div>
+              <div>
+                <dt>Turnover</dt>
+                <dd>{money(c.turnover)}</dd>
+              </div>
+              <div>
+                <dt>Net assets</dt>
+                <dd>{money(c.net_assets)}</dd>
+              </div>
+              <div>
+                <dt>Staff</dt>
+                <dd>{num(c.employees)}</dd>
+              </div>
             </dl>
             <div className="inf-badges">
               {!!c.flags?.high && <span className="inf-badge high">{c.flags.high} high risk</span>}

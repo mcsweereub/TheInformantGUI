@@ -1,65 +1,137 @@
+// Typed client for the app's local API. The session token is only ever sent in the X-Hub-Token
+// header (never in a URL), including for the progress stream.
 import { createContext, useContext, useEffect, useState } from "react";
-import type { CompanyEntry, DataIssue, GraphData, Job, ModelChoice, ModelList, ProgressEvent, ReadyStatus } from "./types";
+import type {
+  CompanyEntry,
+  DataIssue,
+  GraphData,
+  Job,
+  ModelChoice,
+  ModelList,
+  ProgressEvent,
+  ReadyStatus,
+} from "./types";
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+export interface CompanyResponse {
+  profile: any;
+  history: any;
+  current_schema?: string;
+  file: string;
+  path?: string;
+  output_dir?: string;
+  unreadable_sections?: string[];
+  issues?: DataIssue[];
+}
+
+const enc = encodeURIComponent;
 
 export function createApi(base: string, token?: string) {
-  const headers: Record<string, string> = token ? { "X-Hub-Token": token } : {};
+  const auth: Record<string, string> = token ? { "X-Hub-Token": token } : {};
 
-  async function get<T>(path: string): Promise<T> {
-    const r = await fetch(base + path, { headers });
-    if (!r.ok) throw new Error(`${r.status} ${(await r.text()).slice(0, 200)}`);
-    return r.json() as Promise<T>;
+  async function request<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
+    const r = await fetch(base + path, {
+      method,
+      headers: body === undefined ? auth : { ...auth, "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      credentials: "omit",
+    });
+    if (!r.ok) {
+      let code = "error";
+      let message = `${r.status} ${r.statusText}`;
+      try {
+        const j = await r.json();
+        const d = j.detail ?? j.error ?? {};
+        if (typeof d === "object" && !Array.isArray(d)) {
+          code = d.code ?? code;
+          message = d.message ?? message;
+        } else if (Array.isArray(d)) {
+          code = "invalid";
+          message = d.map((x: any) => x.msg).join("; ");
+        }
+      } catch {
+        /* not JSON */
+      }
+      throw new ApiError(r.status, code, message);
+    }
+    return (r.status === 204 ? undefined : await r.json()) as T;
   }
 
-  async function post(path: string): Promise<void> {
-    const r = await fetch(base + path, { method: "POST", headers });
-    if (!r.ok) throw new Error(`${r.status} ${(await r.text()).slice(0, 200)}`);
-  }
+  const get = <T>(path: string) => request<T>("GET", path);
+  const post = <T>(path: string, body?: unknown) => request<T>("POST", path, body ?? {});
 
   return {
     companies: (q?: string) =>
-      get<{ companies: CompanyEntry[]; current_schema?: string; output_dir?: string }>(`/api/companies${q ? `?q=${encodeURIComponent(q)}` : ""}`),
-    company: (n: string) =>
-      get<{ profile: any; history: any; current_schema?: string; file: string; path?: string; output_dir?: string; unreadable_sections?: string[]; issues?: DataIssue[] }>(
-        `/api/companies/${encodeURIComponent(n)}`),
-    raw: (n: string) => get<{ file: string; path: string; bytes: number; json: unknown }>(`/api/companies/${encodeURIComponent(n)}/raw`),
-    reveal: (n: string) => post(`/api/companies/${encodeURIComponent(n)}/reveal`),
-    revealOutput: () => post("/api/output/reveal"),
-    changes: (n: string) => get<{ changes: any }>(`/api/companies/${encodeURIComponent(n)}/changes`),
+      get<{ companies: CompanyEntry[]; current_schema?: string; output_dir?: string }>(
+        `/api/companies${q ? `?q=${enc(q)}` : ""}`,
+      ),
+    company: (n: string) => get<CompanyResponse>(`/api/companies/${enc(n)}`),
+    raw: (n: string) =>
+      get<{ file: string; path: string; bytes: number; json: unknown }>(`/api/companies/${enc(n)}/raw`),
+    changes: (n: string) => get<{ changes: any }>(`/api/companies/${enc(n)}/changes`),
+    reveal: (n: string) => post<void>(`/api/companies/${enc(n)}/reveal`),
+    revealOutput: () => post<void>("/api/output/reveal"),
     graph: (focus?: string, hops = 2) =>
-      get<GraphData>(focus ? `/api/graph?focus=${encodeURIComponent(focus)}&hops=${hops}` : "/api/graph"),
-    lookups: () => get<{ lookups: Job[] }>("/api/lookups"),
-    lookup: (id: string) => get<Job & { events: ProgressEvent[] }>(`/api/lookups/${id}`),
+      get<GraphData>(focus ? `/api/graph?focus=${enc(focus)}&hops=${hops}` : "/api/graph"),
     status: (m?: ModelChoice | null) =>
-      get<ReadyStatus>(m ? `/api/status?backend=${m.backend}&model=${encodeURIComponent(m.model)}` : "/api/status"),
+      get<ReadyStatus>(m ? `/api/status?backend=${m.backend}&model=${enc(m.model)}` : "/api/status"),
     models: () => get<ModelList>("/api/models"),
-    async startInsights(number: string, options: Record<string, unknown>): Promise<Job> {
-      const r = await fetch(`${base}/api/companies/${encodeURIComponent(number)}/insights`, {
-        method: "POST",
-        headers: { ...headers, "Content-Type": "application/json" },
-        body: JSON.stringify({ options }),
+    lookups: () => get<{ lookups: Job[] }>("/api/lookups"),
+    lookup: (id: string) => get<Job & { events: ProgressEvent[] }>(`/api/lookups/${enc(id)}`),
+    startLookup: (query: string, options: Record<string, unknown>) => post<Job>("/api/lookups", { query, options }),
+    startInsights: (number: string, options: Record<string, unknown>) =>
+      post<Job>(`/api/companies/${enc(number)}/insights`, { options }),
+
+    /** Follow a job's progress (server-sent events read with fetch, so the token stays in a header).
+     *  Returns a function that stops listening. */
+    watchLookup(id: string, onEvent: (e: ProgressEvent) => void, onEnd: (j: Job) => void): () => void {
+      const abort = new AbortController();
+      (async () => {
+        const r = await fetch(`${base}/api/lookups/${enc(id)}/events`, {
+          headers: auth,
+          signal: abort.signal,
+          credentials: "omit",
+        });
+        if (!r.ok || !r.body) return;
+        const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
+        let buffer = "";
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) return;
+          buffer += value;
+          let cut: number;
+          while ((cut = buffer.indexOf("\n\n")) >= 0) {
+            const block = buffer.slice(0, cut);
+            buffer = buffer.slice(cut + 2);
+            let event = "message";
+            const data: string[] = [];
+            for (const line of block.split("\n")) {
+              if (line.startsWith("event:")) event = line.slice(6).trim();
+              else if (line.startsWith("data:")) data.push(line.slice(5).trimStart());
+            }
+            if (!data.length) continue; // keep-alive comment
+            const payload = JSON.parse(data.join("\n"));
+            if (event === "end") {
+              onEnd(payload);
+              abort.abort();
+              return;
+            }
+            onEvent(payload);
+          }
+        }
+      })().catch(() => {
+        /* aborted or connection lost */
       });
-      if (!r.ok) throw new Error(`${r.status} ${(await r.text()).slice(0, 200)}`);
-      return r.json();
-    },
-    async startLookup(query: string, options: Record<string, unknown>): Promise<Job> {
-      const r = await fetch(base + "/api/lookups", {
-        method: "POST",
-        headers: { ...headers, "Content-Type": "application/json" },
-        body: JSON.stringify({ query, options }),
-      });
-      if (!r.ok) throw new Error(`${r.status} ${(await r.text()).slice(0, 200)}`);
-      return r.json();
-    },
-    /** Progress stream; EventSource can't send headers, so the token goes in the query. */
-    watchLookup(id: string, onEvent: (e: ProgressEvent) => void, onEnd: (j: Job) => void) {
-      const q = token ? `?token=${encodeURIComponent(token)}` : "";
-      const es = new EventSource(`${base}/api/lookups/${id}/events${q}`);
-      es.onmessage = (m) => onEvent(JSON.parse(m.data));
-      es.addEventListener("end", (m) => {
-        onEnd(JSON.parse((m as MessageEvent).data));
-        es.close();
-      });
-      return () => es.close();
+      return () => abort.abort();
     },
   };
 }
@@ -82,7 +154,7 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[]) {
     setState((s) => ({ ...s, loading: true }));
     load().then(
       (data) => live && setState({ data, loading: false }),
-      (e) => live && setState({ error: String(e), loading: false }),
+      (e) => live && setState({ error: e instanceof Error ? e.message : String(e), loading: false }),
     );
     return () => {
       live = false;

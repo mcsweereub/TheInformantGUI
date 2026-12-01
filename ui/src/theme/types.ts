@@ -42,5 +42,12 @@ export interface ThemeSettings {
 }
 
 export const PALETTE_ROLES = [
-  "Overview / company", "Insights", "Timeline", "Financials", "People & ownership", "Market & web", "Public records", "Property / extra",
+  "Overview / company",
+  "Insights",
+  "Timeline",
+  "Financials",
+  "People & ownership",
+  "Market & web",
+  "Public records",
+  "Property / extra",
 ] as const;

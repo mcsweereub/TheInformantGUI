@@ -4,6 +4,7 @@ kept per job."""
 from __future__ import annotations
 
 import os
+import re
 import threading
 import uuid
 from collections.abc import Callable, Iterator
@@ -20,18 +21,42 @@ from informant.progress import ProgressEvent, emit
 from .issues import data_issues
 
 # Options the GUI may pass through to research_company (everything else is refused).
-LOOKUP_OPTIONS = {"website", "web", "llm", "max_pages", "registry", "news", "wikipedia",
-                  "pdf_accounts", "web_search", "refresh", "skip", "llm_strategy", "model"}
+LOOKUP_OPTIONS = {
+    "website",
+    "web",
+    "llm",
+    "max_pages",
+    "registry",
+    "news",
+    "wikipedia",
+    "pdf_accounts",
+    "web_search",
+    "refresh",
+    "skip",
+    "llm_strategy",
+    "model",
+}
 KIND_OPTIONS = {"lookup": LOOKUP_OPTIONS, "insights": {"model"}}
 BACKENDS = ("claude", "ollama")
+MODEL_NAME = re.compile(r"^[A-Za-z0-9._:/-]{1,100}$")  # e.g. qwen3:4b, claude-haiku-5-5
+MAX_PENDING = 20  # queued + running jobs; more is refused (429)
+MAX_HISTORY = 100  # finished jobs kept in memory
+
+
+class QueueFull(RuntimeError):
+    pass
 
 
 def check_model(model: object) -> dict[str, str] | None:
     """The `model` lookup option: {"backend": "claude"|"ollama", "model": "<name>"} or absent."""
     if model is None:
         return None
-    if (not isinstance(model, dict) or model.get("backend") not in BACKENDS
-            or not isinstance(model.get("model"), str) or not model["model"].strip()):
+    if (
+        not isinstance(model, dict)
+        or model.get("backend") not in BACKENDS
+        or not isinstance(model.get("model"), str)
+        or not MODEL_NAME.match(model["model"].strip())
+    ):
         raise ValueError("model must be {backend: claude|ollama, model: <name>}")
     return {"backend": model["backend"], "model": model["model"].strip()}
 
@@ -76,10 +101,19 @@ class Job:
     error: dict[str, Any] | None = None
 
     def summary(self) -> dict[str, Any]:
-        return {"id": self.id, "kind": self.kind, "query": self.query, "options": self.options, "status": self.status,
-                "created_at": self.created_at, "started_at": self.started_at, "finished_at": self.finished_at,
-                "result": self.result, "error": self.error,
-                "last_event": self.events[-1] if self.events else None}
+        return {
+            "id": self.id,
+            "kind": self.kind,
+            "query": self.query,
+            "options": self.options,
+            "status": self.status,
+            "created_at": self.created_at,
+            "started_at": self.started_at,
+            "finished_at": self.finished_at,
+            "result": self.result,
+            "error": self.error,
+            "last_event": self.events[-1] if self.events else None,
+        }
 
 
 Runner = Callable[[str, dict[str, Any], Callable[[ProgressEvent], None]], dict[str, Any]]
@@ -101,12 +135,16 @@ def informant_runner(output_dir: Path) -> Runner:
         number = result.profile.identity.company_number
         comparison = compare_snapshots(path.parent, number) if number else None
         issues = data_issues(result.profile.model_dump(mode="json"))
-        return {"company_number": number, "name": result.profile.identity.name,
-                "matched_by": result.matched_by, "file": path.name,
-                "changes": len(comparison.changes) if comparison else None,
-                "issues": [i for i in issues if i["severity"] != "info"][:12],
-                "errors": sum(1 for i in issues if i["severity"] == "error"),
-                "warnings": sum(1 for i in issues if i["severity"] == "warning")}
+        return {
+            "company_number": number,
+            "name": result.profile.identity.name,
+            "matched_by": result.matched_by,
+            "file": path.name,
+            "changes": len(comparison.changes) if comparison else None,
+            "issues": [i for i in issues if i["severity"] != "info"][:12],
+            "errors": sum(1 for i in issues if i["severity"] == "error"),
+            "warnings": sum(1 for i in issues if i["severity"] == "warning"),
+        }
 
     return run
 
@@ -114,7 +152,9 @@ def informant_runner(output_dir: Path) -> Runner:
 def insights_runner(output_dir: Path) -> Runner:
     """Insights on a saved profile (query = company number), written into its JSON file."""
 
-    def run(number: str, options: dict[str, Any], progress: Callable[[ProgressEvent], None]) -> dict[str, Any]:
+    def run(
+        number: str, options: dict[str, Any], progress: Callable[[ProgressEvent], None]
+    ) -> dict[str, Any]:
         from informant.cache import LlmCache, cache_enabled
         from informant.errors import NotFoundError
         from informant.pipeline import generate_insights
@@ -125,15 +165,21 @@ def insights_runner(output_dir: Path) -> Runner:
             raise NotFoundError(f"No saved profile for {number}")
         profile, _ = found
         with llm_override(check_model(options.get("model"))):
-            insights = generate_insights(profile, llm_cache=LlmCache() if cache_enabled() else None, progress=progress)
+            insights = generate_insights(
+                profile, llm_cache=LlmCache() if cache_enabled() else None, progress=progress
+            )
         if not (insights.summary or insights.items):
             reason = insights.notes[-1] if insights.notes else "the model returned nothing usable"
             raise InformantError(f"Insights failed: {reason}. Any earlier insights were kept.")
         emit(progress, "save", "started", "Saving insights into the profile")
         path = save_insights(output_dir, number, insights)
         emit(progress, "save", "done", str(path), path=str(path))
-        return {"company_number": number, "name": profile.identity.name, "insights": len(insights.items),
-                "notes": insights.notes}
+        return {
+            "company_number": number,
+            "name": profile.identity.name,
+            "insights": len(insights.items),
+            "notes": insights.notes,
+        }
 
     return run
 
@@ -157,7 +203,10 @@ class JobManager:
             options = options | {"model": check_model(options["model"])}
         job = Job(id=uuid.uuid4().hex[:12], query=query, options=options, kind=kind)
         with self._lock:
+            if sum(1 for j in self._jobs.values() if j.status in ("queued", "running")) >= MAX_PENDING:
+                raise QueueFull(f"{MAX_PENDING} jobs are already waiting; try again when some have finished")
             self._jobs[job.id] = job
+            self._prune()
         self._pool.submit(self._run, job)
         return job
 
@@ -173,6 +222,14 @@ class JobManager:
             if len(job.events) <= index and job.status in ("queued", "running"):
                 self.changed.wait(timeout)
             return job.events[index:], job.status in ("done", "failed")
+
+    def _prune(self) -> None:
+        """Forget the oldest finished jobs beyond MAX_HISTORY (call with the lock held)."""
+        done = sorted(
+            (j for j in self._jobs.values() if j.status in ("done", "failed")), key=lambda j: j.created_at
+        )
+        for j in done[: max(0, len(done) - MAX_HISTORY)]:
+            del self._jobs[j.id]
 
     def _record(self, job: Job, **changes: Any) -> None:
         with self.changed:
@@ -192,8 +249,12 @@ class JobManager:
         except InformantError as e:
             self._record(job, status="failed", finished_at=_now(), error={"code": e.code, "message": str(e)})
         except Exception as e:  # noqa: BLE001 - a GUI job must always finish with a status
-            self._record(job, status="failed", finished_at=_now(),
-                         error={"code": "internal_error", "message": f"{type(e).__name__}: {e}"})
+            self._record(
+                job,
+                status="failed",
+                finished_at=_now(),
+                error={"code": "internal_error", "message": f"{type(e).__name__}: {e}"},
+            )
         else:
             if self._on_saved:
                 self._on_saved()

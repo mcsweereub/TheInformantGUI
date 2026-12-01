@@ -1,0 +1,94 @@
+"""Saved company profiles: list, read, raw JSON, changes, Explorer, and insights jobs."""
+
+from __future__ import annotations
+
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends, Query
+from informant.schema import SCHEMA_VERSION
+from informant.storage import compare_snapshots, history_summary, load_saved_profile
+
+from ..deps import Services, services
+from ..errors import api_error, not_found
+from ..models import CompanyNumber, InsightsRequest
+from ..services.issues import data_issues
+from ..services.jobs import QueueFull
+from ..services.profiles import NotFound, reveal, unreadable_sections
+
+router = APIRouter(prefix="/api/companies")
+Svc = Annotated[Services, Depends(services)]
+
+
+@router.get("")
+def companies(svc: Svc, q: Annotated[str | None, Query(max_length=200)] = None) -> dict[str, Any]:
+    entries = svc.profiles.search(q)
+    return {
+        "companies": entries,
+        "count": len(entries),
+        "current_schema": SCHEMA_VERSION,
+        "output_dir": str(svc.output_dir),
+    }
+
+
+@router.get("/{number}")
+def company(svc: Svc, number: CompanyNumber) -> dict[str, Any]:
+    found = load_saved_profile(svc.output_dir, number)
+    if found is None:
+        raise not_found(f"No saved profile for {number}")
+    profile, path = found
+    dumped = profile.model_dump(mode="json")
+    unreadable = unreadable_sections(path, dumped)
+    return {
+        "file": path.name,
+        "path": str(path.resolve()),
+        "output_dir": str(svc.output_dir),
+        "history": history_summary(svc.output_dir, number),
+        "current_schema": SCHEMA_VERSION,
+        "unreadable_sections": unreadable,
+        "profile": dumped,
+        "issues": data_issues(dumped, current_schema=SCHEMA_VERSION, unreadable=unreadable),
+    }
+
+
+@router.get("/{number}/raw")
+def company_raw(svc: Svc, number: CompanyNumber) -> dict[str, Any]:
+    """The saved file exactly as written (older schemas included), not the re-validated profile."""
+    try:
+        path, data = svc.profiles.raw(number)
+    except NotFound as e:
+        raise not_found(str(e)) from e
+    except (OSError, ValueError) as e:
+        raise api_error(500, "unreadable", f"The saved file couldn't be read: {type(e).__name__}") from e
+    return {"file": path.name, "path": str(path), "bytes": path.stat().st_size, "json": data}
+
+
+@router.get("/{number}/changes")
+def changes(svc: Svc, number: CompanyNumber) -> dict[str, Any]:
+    comparison = compare_snapshots(svc.output_dir, number)
+    return {"changes": comparison.model_dump(mode="json") if comparison else None}
+
+
+@router.post("/{number}/reveal", status_code=202)
+def reveal_company(svc: Svc, number: CompanyNumber) -> dict[str, Any]:
+    """Show the saved file in Windows Explorer (local desktop action)."""
+    try:
+        reveal(svc.profiles.path(number), select=True)
+    except NotFound as e:
+        raise not_found(str(e)) from e
+    except OSError as e:
+        raise api_error(501, "unsupported", str(e)) from e
+    return {"ok": True}
+
+
+@router.post("/{number}/insights", status_code=202)
+def start_insights(svc: Svc, number: CompanyNumber, req: InsightsRequest) -> dict[str, Any]:
+    """Write insights on the saved profile with the LLM (queued like a lookup)."""
+    try:
+        svc.profiles.path(number)
+        return svc.jobs.submit(number, req.options.model_dump(exclude_none=True), kind="insights").summary()
+    except NotFound as e:
+        raise not_found(str(e)) from e
+    except QueueFull as e:
+        raise api_error(429, "queue_full", str(e)) from e
+    except ValueError as e:
+        raise api_error(422, "bad_options", str(e)) from e

@@ -9,6 +9,7 @@ import "./theme.css";
 
 export { contrast, distance, similarPairs } from "./color";
 export { BUILTIN_THEMES, DARK_PALETTE, FONTS, LIGHT_PALETTE, SLOT } from "./presets";
+export { sanitizePackage } from "./sanitize";
 export { STORAGE_KEY, ThemeProvider, themeVars, useTheme } from "./ThemeProvider";
 export { ThemeSettingsPanel } from "./ThemeSettingsPanel";
 export type { Palette, ThemeColors, ThemeFonts, ThemePackage, ThemeSettings } from "./types";

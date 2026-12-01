@@ -1,13 +1,16 @@
 // Standalone entry: the desktop launcher opens  <ui>/#api=<base>&token=<token>.
+// The fragment is never sent to a server; it is read once here and removed from the address.
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { loopbackOrigin } from "../lib/safe-url";
 import { InformantModule } from "./module";
-import "./standalone.css";
+import "../styles/standalone.css";
 
 const hash = new URLSearchParams(window.location.hash.slice(1));
-const apiBase = hash.get("api") ?? ""; // "" = same origin (built app, or the Vite dev proxy)
-const token = hash.get("token") ?? undefined;
-// Don't leave the token in the address bar / history.
+// Only the app's own loopback API is accepted; "" = same origin (built app, or the Vite dev proxy).
+const apiBase = loopbackOrigin(hash.get("api")) ?? "";
+const rawToken = hash.get("token");
+const token = rawToken && /^[A-Za-z0-9_-]{16,128}$/.test(rawToken) ? rawToken : undefined;
 history.replaceState(null, "", window.location.pathname + window.location.search);
 
 createRoot(document.getElementById("root")!).render(

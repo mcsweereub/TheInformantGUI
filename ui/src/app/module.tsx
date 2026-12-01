@@ -1,12 +1,12 @@
 // The hub contract: a hub imports { InformantModule, manifest } and renders the component.
 import "@fontsource-variable/inter";
-import "./styles.css";
-import "./profile.css";
-import "./readability.css";
+import "../styles/base.css";
+import "../styles/profile.css";
+import "../styles/readability.css";
 import { useMemo } from "react";
 import { App } from "./App";
-import { ApiContext, createApi } from "./api";
-import { ThemeProvider, type ThemePackage } from "./theme";
+import { ApiContext, createApi } from "../api/client";
+import { ThemeProvider, type ThemePackage } from "../theme";
 
 export interface HubModuleProps {
   /** Base URL of this app's backend, e.g. http://127.0.0.1:51234 ("" = same origin). */

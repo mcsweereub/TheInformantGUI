@@ -1,15 +1,28 @@
 import { createContext, useContext, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { BUILTIN_THEMES, FONTS } from "./presets";
+import { sanitizePackage } from "./sanitize";
 import type { ThemePackage, ThemeSettings } from "./types";
 
 // Settings are stored under a hub-wide key, so every app in the hub shares one appearance.
 export const STORAGE_KEY = "hub.theme.v1";
 const DEFAULTS: ThemeSettings = { active: "informant-light", followSystem: true, darkId: "informant-dark", custom: [] };
 
+/** Stored settings, validated: the key is shared by every hub app, so nothing is trusted as-is. */
 function load(): ThemeSettings {
   try {
     const v = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null");
-    return v && typeof v === "object" ? { ...DEFAULTS, ...v, custom: Array.isArray(v.custom) ? v.custom : [] } : DEFAULTS;
+    if (!v || typeof v !== "object") return DEFAULTS;
+    const id = (x: unknown, fallback: string) => (typeof x === "string" && /^[a-z0-9-]{1,80}$/.test(x) ? x : fallback);
+    const custom = (Array.isArray(v.custom) ? v.custom : [])
+      .slice(0, 50)
+      .map(sanitizePackage)
+      .filter((t: ThemePackage | null): t is ThemePackage => !!t && !BUILTIN_THEMES.some((b) => b.id === t.id));
+    return {
+      active: id(v.active, DEFAULTS.active),
+      darkId: id(v.darkId, DEFAULTS.darkId),
+      followSystem: v.followSystem !== false,
+      custom,
+    };
   } catch {
     return DEFAULTS;
   }
@@ -47,8 +60,15 @@ function useSystemDark(): boolean {
 export function themeVars(t: ThemePackage): CSSProperties {
   const c = t.colors;
   const vars: Record<string, string> = {
-    "--hub-bg": c.bg, "--hub-surface": c.surface, "--hub-fg": c.fg, "--hub-muted": c.muted, "--hub-line": c.line,
-    "--hub-accent": c.accent, "--hub-positive": c.positive, "--hub-warning": c.warning, "--hub-danger": c.danger,
+    "--hub-bg": c.bg,
+    "--hub-surface": c.surface,
+    "--hub-fg": c.fg,
+    "--hub-muted": c.muted,
+    "--hub-line": c.line,
+    "--hub-accent": c.accent,
+    "--hub-positive": c.positive,
+    "--hub-warning": c.warning,
+    "--hub-danger": c.danger,
     "--hub-font-ui": FONTS[t.fonts.ui]?.stack ?? FONTS.inter.stack,
     "--hub-font-reading": FONTS[t.fonts.reading]?.stack ?? FONTS["source-serif"].stack,
     "--hub-font-heading": FONTS[t.fonts.heading]?.stack ?? FONTS.inter.stack,
@@ -56,11 +76,19 @@ export function themeVars(t: ThemePackage): CSSProperties {
     "--hub-space": t.density === "compact" ? "0.78" : "1",
     "color-scheme": t.mode,
   };
-  t.palette.forEach((p, i) => { vars[`--hub-p${i}`] = p; });
+  t.palette.forEach((p, i) => {
+    vars[`--hub-p${i}`] = p;
+  });
   return vars as CSSProperties;
 }
 
-export function ThemeProvider({ children, override }: { children: (vars: CSSProperties, theme: ThemePackage) => ReactNode; override?: ThemePackage }) {
+export function ThemeProvider({
+  children,
+  override,
+}: {
+  children: (vars: CSSProperties, theme: ThemePackage) => ReactNode;
+  override?: ThemePackage;
+}) {
   const [settings, setSettingsState] = useState<ThemeSettings>(load);
   const [version, setVersion] = useState(0);
   const systemDark = useSystemDark();
@@ -69,7 +97,9 @@ export function ThemeProvider({ children, override }: { children: (vars: CSSProp
   const byId = (id: string) => all.find((t) => t.id === id);
   const chosen = byId(settings.active) ?? BUILTIN_THEMES[0];
   // Following the system only swaps a light choice for the dark one (an explicit dark choice stays).
-  const theme = override ?? (settings.followSystem && systemDark && chosen.mode === "light" ? byId(settings.darkId) ?? chosen : chosen);
+  const theme =
+    override ??
+    (settings.followSystem && systemDark && chosen.mode === "light" ? (byId(settings.darkId) ?? chosen) : chosen);
 
   const setSettings: ThemeContextValue["setSettings"] = (s) => {
     setSettingsState((prev) => {
@@ -82,7 +112,9 @@ export function ThemeProvider({ children, override }: { children: (vars: CSSProp
 
   // Another app (or window) changed the shared settings.
   useEffect(() => {
-    const on = (e: StorageEvent) => { if (e.key === STORAGE_KEY) setSettingsState(load()); };
+    const on = (e: StorageEvent) => {
+      if (e.key === STORAGE_KEY) setSettingsState(load());
+    };
     window.addEventListener("storage", on);
     return () => window.removeEventListener("storage", on);
   }, []);

@@ -9,7 +9,7 @@ export default defineConfig(({ mode }) =>
         plugins: [react()],
         build: {
           outDir: "dist-module",
-          lib: { entry: "src/module.tsx", formats: ["es"], fileName: () => "informant-ui.js" },
+          lib: { entry: "src/app/module.tsx", formats: ["es"], fileName: () => "informant-ui.js" },
           rollupOptions: { external: ["react", "react-dom", "react/jsx-runtime"] },
           cssFileName: "informant-ui",
         },

@@ -14,7 +14,7 @@ dependencies = [
 
 [project.scripts]
 informant-api = "informant_gui.api.serve:main"
-informant-gui = "informant_gui.desktop:main"
+informant-gui = "informant_gui.desktop.cli:main"
 
 [tool.uv.sources]
 # TheInformant stays its own standalone project; the GUI imports its library API.
