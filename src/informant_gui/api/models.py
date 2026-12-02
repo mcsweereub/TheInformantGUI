@@ -11,6 +11,8 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 # Companies House numbers: 8 characters, digits or a 2-letter prefix (SC, NI, FC, OE...).
 CompanyNumber = Annotated[str, PathParam(pattern=r"^[A-Za-z0-9]{2,10}$")]
 JobId = Annotated[str, PathParam(pattern=r"^[a-f0-9]{12}$")]
+# A kept lookup copy: its UTC timestamp, as TheInformant names the history files.
+SnapshotId = Annotated[str, Field(pattern=r"^\d{8}T\d{6}Z$")]
 
 
 class Strict(BaseModel):

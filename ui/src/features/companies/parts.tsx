@@ -117,11 +117,14 @@ export function BarList({
   format = num,
   max = 8,
   unit,
+  color,
 }: {
   data: Record<string, number> | [string, number][];
   format?: (v: number) => string;
   max?: number;
   unit?: string;
+  /** bar colour (default: the accent) */
+  color?: string;
 }) {
   const [all, setAll] = useState(false);
   const rows = (Array.isArray(data) ? data : Object.entries(data))
@@ -136,7 +139,10 @@ export function BarList({
         <div key={k} className="inf-bar-row" title={`${k}: ${format(v)}${unit ? ` ${unit}` : ""}`}>
           <span className="inf-bar-label">{k}</span>
           <span className="inf-bar-track">
-            <span className="inf-bar-fill" style={{ width: `${Math.max(2, (v / top) * 100)}%` }} />
+            <span
+              className="inf-bar-fill"
+              style={{ width: `${Math.max(2, (v / top) * 100)}%`, ...(color ? { background: color } : {}) }}
+            />
           </span>
           <span className="inf-bar-value">{format(v)}</span>
         </div>

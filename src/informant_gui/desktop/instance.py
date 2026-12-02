@@ -17,7 +17,7 @@ from typing import Any
 
 import httpx
 
-from ..config import default_static_dir
+from ..config import app_data_dir, default_static_dir
 from ..hub import TOKEN_HEADER
 
 APP_ID = "informant"
@@ -25,8 +25,7 @@ UP_TIMEOUT = 180  # seconds; first start on a busy laptop can be slow (imports, 
 
 
 def state_dir() -> Path:
-    base = os.environ.get("LOCALAPPDATA") or str(Path.home() / ".local" / "state")
-    return Path(base) / "TheInformantGUI"
+    return app_data_dir()
 
 
 def state_file() -> Path:

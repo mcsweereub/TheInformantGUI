@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import threading
 
 import pytest
 from conftest import AUTH, LOOPBACK, TOKEN, fake_runner
@@ -19,10 +20,8 @@ from informant_gui.hub import HubGuard, parse_origins
 def test_health_is_open_and_everything_else_needs_the_token(client):
     assert client.get("/health").json()["app"] == "informant"
     assert client.get("/api/companies").status_code == 401
-    assert (
-        client.get("/api/companies", headers={"X-Hub-Token": "wrong-token-but-long-enough"}).status_code
-        == 401
-    )
+    wrong = {"X-Hub-Token": "wrong-token-but-long-enough"}
+    assert client.get("/api/companies", headers=wrong).status_code == 401
     assert client.get("/api/companies", headers=AUTH).status_code == 200
 
 
@@ -67,9 +66,8 @@ def test_cors_only_for_declared_origins(folder):
         other = c.options("/api/companies", headers=pre | {"Origin": "http://localhost:5173"})
         assert "access-control-allow-origin" not in other.headers
         assert hub in c.get("/health").headers["content-security-policy"]  # may frame / call
-    with TestClient(
-        create_app(folder, token=TOKEN), base_url=LOOPBACK
-    ) as c:  # none declared: same-origin only
+    # None declared: same origin only.
+    with TestClient(create_app(folder, token=TOKEN), base_url=LOOPBACK) as c:
         r = c.options("/api/companies", headers=pre | {"Origin": hub})
         assert "access-control-allow-origin" not in r.headers
 
@@ -105,9 +103,8 @@ def test_api_docs_are_off_by_default(client, folder):
     ],
 )
 def test_bad_lookup_options_are_refused(client, options):
-    assert (
-        client.post("/api/lookups", json={"query": "x", "options": options}, headers=AUTH).status_code == 422
-    )
+    r = client.post("/api/lookups", json={"query": "x", "options": options}, headers=AUTH)
+    assert r.status_code == 422
 
 
 def test_bad_path_parameters_are_refused(client):
@@ -115,18 +112,12 @@ def test_bad_path_parameters_are_refused(client):
     assert client.get("/api/companies/00000001;rm", headers=AUTH).status_code == 422
     assert client.get("/api/lookups/not-a-job-id", headers=AUTH).status_code == 422
     assert client.get("/api/graph", params={"hops": 99}, headers=AUTH).status_code == 422
-    assert (
-        client.post(
-            "/api/companies/00000001/insights", json={"options": {"web": True}}, headers=AUTH
-        ).status_code
-        == 422
-    )
+    r = client.post("/api/companies/00000001/insights", json={"options": {"web": True}}, headers=AUTH)
+    assert r.status_code == 422
 
 
 def test_the_job_queue_is_capped(folder, monkeypatch):
     monkeypatch.setattr(jobs_module, "MAX_PENDING", 2)
-    import threading
-
     gate = threading.Event()
 
     def slow(query, options, progress):
@@ -151,3 +142,20 @@ def test_profiles_never_leave_the_output_folder(folder, tmp_path):
         Profiles(folder).path("66666666")
     with TestClient(create_app(folder, runner=fake_runner, token=TOKEN), base_url=LOOPBACK) as c:
         assert c.get("/api/companies/66666666/raw", headers=AUTH).status_code == 404
+
+
+# --- desktop -------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("value", "port"),
+    [(None, 47615), ("", 47615), ("48000", 48000), ("abc", 47615), ("80", 47615), ("70000", 47615)],
+)
+def test_desktop_port_falls_back_when_the_setting_is_unusable(monkeypatch, value, port):
+    from informant_gui.desktop.window import desktop_port
+
+    if value is None:
+        monkeypatch.delenv("INFORMANT_GUI_PORT", raising=False)
+    else:
+        monkeypatch.setenv("INFORMANT_GUI_PORT", value)
+    assert desktop_port() == port

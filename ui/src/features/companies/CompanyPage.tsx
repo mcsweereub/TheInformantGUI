@@ -2,6 +2,7 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { useApi, useLoad } from "../../api/client";
 import { displayName, money, num } from "../../lib/encoding";
 import { StatusDot } from "./CompanyList";
+import { Changes } from "./tabs/Changes";
 import { Financials, hasFinancials } from "./tabs/Financials";
 import { JsonView } from "./tabs/JsonView";
 import { hasMarket, Market } from "./tabs/Market";
@@ -10,6 +11,7 @@ import { Issues } from "./tabs/Issues";
 import { Overview } from "./tabs/Overview";
 import { Ext, fmtDate, label } from "./parts";
 import { hasPeople, People } from "./tabs/People";
+import { hasPublicMoney, PublicMoney } from "./tabs/PublicMoney";
 import { hasRecords, Records } from "./tabs/Records";
 import { Sources } from "./tabs/Sources";
 import { Timeline, timelineEvents } from "./tabs/Timeline";
@@ -18,7 +20,18 @@ import { Timeline, timelineEvents } from "./tabs/Timeline";
 // one tab per kind of detail. Tabs only appear when the profile holds data for them.
 
 type Tab =
-  "overview" | "insights" | "timeline" | "financials" | "people" | "market" | "records" | "issues" | "sources" | "json";
+  | "overview"
+  | "insights"
+  | "timeline"
+  | "changes"
+  | "financials"
+  | "public"
+  | "people"
+  | "market"
+  | "records"
+  | "issues"
+  | "sources"
+  | "json";
 
 // Each tab has its own colour from the theme palette (fixed slots, see theme/presets SLOT), so a
 // section is recognisable by colour as well as by name. Data issues use the danger colour.
@@ -26,6 +39,8 @@ const TAB_COLOR: Record<Tab, string> = {
   overview: "var(--inf-p0)",
   insights: "var(--inf-p6)",
   timeline: "var(--inf-p2)",
+  changes: "var(--inf-p2)",
+  public: "var(--inf-p7)",
   financials: "var(--inf-p5)",
   people: "var(--inf-p1)",
   market: "var(--inf-p4)",
@@ -82,6 +97,7 @@ export function CompanyPage({
   const errors = issues.filter((i) => i.severity === "error");
   const warningCount = issues.filter((i) => i.severity === "warning").length;
   const changeList: any[] = changes.data?.changes?.changes ?? [];
+  const lookups: number = data.history?.lookups ?? 0;
   const sector =
     (p.classification?.sectors ?? []).slice(0, 2).join(", ") ||
     p.classification?.sic_codes?.[0]?.description ||
@@ -100,7 +116,9 @@ export function CompanyPage({
     ["overview", "Overview", true],
     ["insights", "Generated insights", true, p.insights?.items?.length || undefined],
     ["timeline", "Timeline", true, timelineEvents(p).length],
+    ["changes", "Changes", lookups > 1, changeList.length || undefined],
     ["financials", "Financials", hasFinancials(p), p.financials?.periods?.length || undefined],
+    ["public", "Public money", hasPublicMoney(p)],
     ["people", "People & ownership", hasPeople(p)],
     ["market", "Market & web", hasMarket(p)],
     ["records", "Public records", hasRecords(p)],
@@ -244,7 +262,9 @@ export function CompanyPage({
       </nav>
 
       <div className="inf-tab-panel" role="tabpanel" style={{ "--sec": TAB_COLOR[tab] } as CSSProperties}>
-        {tab === "overview" && <Overview p={p} changes={changeList} />}
+        {tab === "overview" && <Overview p={p} changes={changeList} onAllChanges={() => setTab("changes")} />}
+        {tab === "changes" && <Changes number={number} />}
+        {tab === "public" && <PublicMoney p={p} />}
         {tab === "insights" && <InsightsTab number={number} p={p} onSaved={reload} />}
         {tab === "issues" && <Issues issues={issues} onRecheck={onRecheck} />}
         {tab === "timeline" && <Timeline p={p} />}

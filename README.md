@@ -35,7 +35,7 @@ src/informant_gui/
   api/app.py             create_app(): services, routers, middleware
   api/models.py          strict request models (every option typed and bounded)
   api/routes/            system (health, status, models), companies, graph, jobs
-  api/services/          profiles, graph cache, LLM readiness, job queue, data issues
+  api/services/          profiles, graph cache, LLM readiness, job queue, data issues, geocoding
   api/serve.py           `informant-api`
   desktop/               `informant-gui`: cli, instance (up/down/status), window (pywebview)
   config.py              where TheInformant and the built UI are
@@ -43,8 +43,8 @@ ui/src/
   app/                   App shell, standalone entry (main), hub export (module)
   api/                   typed API client and response types
   features/              companies (page + tabs), network, lookup, recheck
-  lib/                   shared helpers (visual encoding, safe links)
-  styles/                base tokens, profile, readability, standalone page
+  lib/                   shared helpers (visual encoding, safe links) and charts/ (SVG chart kit)
+  styles/                base tokens, profile, readability, charts, standalone page
   theme/                 theme package (moves to hub-kit): presets, provider, settings panel
 manifest.json            hub contract: how to start the backend, where the UI is
 ```
@@ -61,6 +61,8 @@ manifest.json            hub contract: how to start the backend, where the UI is
 - Request bodies are validated strictly (unknown fields refused, values typed and bounded);
   the job queue is capped.
 - Saved profiles are only read through TheInformant's index, inside its output folder.
+- Apart from the lookups TheInformant runs, the GUI makes one outbound call: the property map's
+  postcode lookup (postcodes.io), made by the backend with validated postcodes only; the page itself can't reach other sites.
 - Links from scraped data are rendered only if they are http(s) or mailto. Imported theme
   packages are sanitised before use.
 

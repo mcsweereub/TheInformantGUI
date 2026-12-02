@@ -15,6 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from ..hub import HubGuard, SecurityHeaders
 from .deps import Services
 from .routes import companies, graph, jobs, system
+from .services.geo import Geocoder
 from .services.graph import GraphCache
 from .services.jobs import JobManager, Runner, informant_runner, insights_runner
 from .services.llm import OllamaProbe
@@ -37,6 +38,7 @@ def create_app(
     warm: bool = False,
     on_quit: Callable[[], None] | None = None,
     docs: bool = False,
+    geocoder: Geocoder | None = None,
 ):
     """The API as an ASGI app, wrapped (outermost first) in security headers, CORS for the given
     origins only, and the token guard. `docs` exposes /docs (development only)."""
@@ -54,6 +56,7 @@ def create_app(
             },
             on_saved=graphs.invalidate,
         ),
+        geocoder=geocoder or Geocoder(),
         on_quit=on_quit,
     )
 

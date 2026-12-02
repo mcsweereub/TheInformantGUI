@@ -100,3 +100,44 @@ export interface Job {
   error?: { code: string; message: string } | null;
   last_event?: ProgressEvent | null;
 }
+
+/** One kept copy of a lookup; `id` is its UTC timestamp (e.g. 20261130T193444Z). */
+export interface Snapshot {
+  id: string;
+  at: string;
+}
+
+export interface Change {
+  section: string;
+  kind: "added" | "removed" | "changed";
+  summary: string;
+  before?: string | null;
+  after?: string | null;
+}
+
+export interface Comparison {
+  company_number?: string | null;
+  name: string;
+  previous_at: string;
+  current_at: string;
+  changes: Change[];
+  not_compared: string[];
+}
+
+export interface Place {
+  title_number?: string;
+  address?: string;
+  postcode: string;
+  tenure?: string;
+  price_paid?: number | null;
+  owner_since?: string | null;
+  lat: number;
+  lon: number;
+}
+
+export interface Places {
+  points: Place[];
+  titles: number;
+  unplaced: number;
+  error?: string | null;
+}

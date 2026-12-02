@@ -3,6 +3,7 @@ window on it. The hub does the same for every app it hosts, so this is the hub i
 
 from __future__ import annotations
 
+import logging
 import os
 import secrets
 import threading
@@ -16,7 +17,19 @@ from ..config import default_static_dir
 from ..hub import preferred_port
 from . import instance
 
-DESKTOP_PORT = int(os.environ.get("INFORMANT_GUI_PORT", "47615"))
+DEFAULT_PORT = 47615
+log = logging.getLogger(__name__)
+
+
+def desktop_port() -> int:
+    """The port from INFORMANT_GUI_PORT, or 47615 if it is unset or not a usable port number."""
+    value = os.environ.get("INFORMANT_GUI_PORT", "").strip()
+    if not value:
+        return DEFAULT_PORT
+    if value.isdigit() and 1024 <= int(value) <= 65535:
+        return int(value)
+    log.warning("INFORMANT_GUI_PORT=%r isn't a port number from 1024 to 65535; using %d", value, DEFAULT_PORT)
+    return DEFAULT_PORT
 
 
 def _wait_healthy(base: str, timeout: float = 60) -> None:
@@ -52,7 +65,7 @@ def run(dev: str | None, debug: bool, hidden: bool = False) -> None:
 
     # A stable port keeps the UI on one browser origin, so its saved settings (theme, open tabs,
     # graph layout) persist between launches; any free port is used if it's taken.
-    port, token = preferred_port(DESKTOP_PORT), secrets.token_urlsafe(32)
+    port, token = preferred_port(desktop_port()), secrets.token_urlsafe(32)
     app = build(token=token, origins=[dev] if dev else [], on_quit=quit_window)
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
     thread = threading.Thread(target=server.run, daemon=True)

@@ -3,13 +3,16 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import type {
   CompanyEntry,
+  Comparison,
   DataIssue,
   GraphData,
   Job,
   ModelChoice,
   ModelList,
+  Places,
   ProgressEvent,
   ReadyStatus,
+  Snapshot,
 } from "./types";
 
 export class ApiError extends Error {
@@ -77,7 +80,10 @@ export function createApi(base: string, token?: string) {
     company: (n: string) => get<CompanyResponse>(`/api/companies/${enc(n)}`),
     raw: (n: string) =>
       get<{ file: string; path: string; bytes: number; json: unknown }>(`/api/companies/${enc(n)}/raw`),
-    changes: (n: string) => get<{ changes: any }>(`/api/companies/${enc(n)}/changes`),
+    changes: (n: string, since?: string) =>
+      get<{ changes: Comparison | null }>(`/api/companies/${enc(n)}/changes${since ? `?since=${enc(since)}` : ""}`),
+    history: (n: string) => get<{ lookups: Snapshot[] }>(`/api/companies/${enc(n)}/history`),
+    places: (n: string) => get<Places>(`/api/companies/${enc(n)}/places`),
     reveal: (n: string) => post<void>(`/api/companies/${enc(n)}/reveal`),
     revealOutput: () => post<void>("/api/output/reveal"),
     graph: (focus?: string, hops = 2) =>

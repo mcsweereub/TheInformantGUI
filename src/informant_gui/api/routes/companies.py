@@ -1,16 +1,19 @@
-"""Saved company profiles: list, read, raw JSON, changes, Explorer, and insights jobs."""
+"""Saved company profiles: list, read, raw JSON, history and changes, property map, Explorer,
+and insights jobs."""
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query
 from informant.schema import SCHEMA_VERSION
-from informant.storage import compare_snapshots, history_summary, load_saved_profile
+from informant.storage import compare_snapshots, history_summary, list_snapshots, load_saved_profile
 
 from ..deps import Services, services
 from ..errors import api_error, not_found
-from ..models import CompanyNumber, InsightsRequest
+from ..models import CompanyNumber, InsightsRequest, SnapshotId
+from ..services.geo import property_places
 from ..services.issues import data_issues
 from ..services.jobs import QueueFull
 from ..services.profiles import NotFound, reveal, unreadable_sections
@@ -62,10 +65,33 @@ def company_raw(svc: Svc, number: CompanyNumber) -> dict[str, Any]:
     return {"file": path.name, "path": str(path), "bytes": path.stat().st_size, "json": data}
 
 
+@router.get("/{number}/history")
+def history(svc: Svc, number: CompanyNumber) -> dict[str, Any]:
+    """The dated copies kept of each lookup, oldest first (ids are UTC timestamps)."""
+    snaps = list_snapshots(svc.output_dir, number)
+    return {"lookups": [{"id": s.stem, "at": _stamp_time(s.stem).isoformat()} for s in snaps]}
+
+
 @router.get("/{number}/changes")
-def changes(svc: Svc, number: CompanyNumber) -> dict[str, Any]:
-    comparison = compare_snapshots(svc.output_dir, number)
+def changes(
+    svc: Svc, number: CompanyNumber, since: Annotated[SnapshotId | None, Query()] = None
+) -> dict[str, Any]:
+    """What changed from an earlier lookup (default: the one before the latest) to the latest."""
+    comparison = compare_snapshots(svc.output_dir, number, since=_stamp_time(since) if since else None)
     return {"changes": comparison.model_dump(mode="json") if comparison else None}
+
+
+def _stamp_time(stamp: str) -> datetime:
+    return datetime.strptime(stamp, "%Y%m%dT%H%M%SZ").replace(tzinfo=UTC)
+
+
+@router.get("/{number}/places")
+def places(svc: Svc, number: CompanyNumber) -> dict[str, Any]:
+    """The company's land titles placed on a map by postcode (geocoded by postcodes.io)."""
+    found = load_saved_profile(svc.output_dir, number)
+    if found is None:
+        raise not_found(f"No saved profile for {number}")
+    return property_places(found[0].model_dump(mode="json"), svc.geocoder)
 
 
 @router.post("/{number}/reveal", status_code=202)

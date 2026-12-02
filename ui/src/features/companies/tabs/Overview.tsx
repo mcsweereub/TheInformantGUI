@@ -56,7 +56,7 @@ function about(p: P): { text: string; from: string }[] {
   return out;
 }
 
-export function Overview({ p, changes }: { p: P; changes: any[] }) {
+export function Overview({ p, changes, onAllChanges }: { p: P; changes: any[]; onAllChanges?: () => void }) {
   const id = p.identity ?? {};
   const w = p.website ?? {};
   const wiki = p.wikipedia ?? {};
@@ -67,7 +67,18 @@ export function Overview({ p, changes }: { p: P; changes: any[] }) {
   return (
     <div className="inf-tab-grid">
       {changes.length > 0 && (
-        <Section title="Since the previous lookup" count={changes.length} wide>
+        <Section
+          title="Since the previous lookup"
+          count={changes.length}
+          wide
+          actions={
+            onAllChanges && (
+              <button className="inf-link inf-small" onClick={onAllChanges}>
+                {changes.length > 10 ? `See all ${changes.length} changes` : "Compare lookups"}
+              </button>
+            )
+          }
+        >
           <ul className="inf-change-list">
             {changes.slice(0, 10).map((c, i) => (
               <li key={i}>

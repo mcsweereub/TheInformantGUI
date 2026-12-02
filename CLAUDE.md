@@ -13,15 +13,16 @@ Python, some C#) via the manifest `backend.kind`.
   - `api/app.py` (`create_app`: services + routers + middleware), `api/models.py` (strict request
     models), `api/deps.py` (Services on `app.state`), `api/errors.py`, `api/serve.py`
     (`informant-api`), `api/routes/{system,companies,graph,jobs}.py`,
-    `api/services/{profiles,graph,llm,jobs,issues}.py`.
+    `api/services/{profiles,graph,llm,jobs,issues,geo}.py`.
   - `desktop/cli.py` (`informant-gui`), `desktop/instance.py` (up/down/status, state file),
     `desktop/window.py` (run: API + pywebview), `desktop/__main__.py`.
-  - `config.py`: where TheInformant and the built UI are.
+  - `config.py`: where TheInformant and the built UI are; `app_data_dir()` / `cache_dir()`.
 - `ui/src/`: `app/` (App, main = standalone entry, module = hub export), `api/` (client, types),
   `features/{companies,network,lookup,recheck}/` (company tabs in `features/companies/tabs/`,
-  shared blocks in `features/companies/parts.tsx`), `lib/` (encoding, safe-url), `styles/`
-  (base, profile, readability, standalone), `theme/` (theme package), `types/`.
-- Tests: `tests/conftest.py` (fixtures, TOKEN), `test_api.py`, `test_issues.py`, `test_security.py`.
+  shared blocks in `features/companies/parts.tsx`), `lib/` (encoding, safe-url, `charts/`), `styles/`
+  (base, profile, readability, charts, standalone), `theme/` (theme package), `types/`.
+- Tests: `tests/conftest.py` (fixtures, TOKEN), `test_api.py`, `test_issues.py`, `test_security.py`,
+  `test_stage2.py` (history/changes, geocoding).
 
 ## Security (keep these properties)
 - Token always required (HubGuard refuses tokens < 16 chars), header `X-Hub-Token` only: never
@@ -88,6 +89,19 @@ Python, some C#) via the manifest `backend.kind`.
   `web_search: false`, `skip: ["property"]`, `llm: false`. For up/down tests set LOCALAPPDATA to a
   scratch folder so the user's running instance isn't touched.
 
+- Charts: `lib/charts` (no app imports; moves to hub-kit): TrendChart (column = amount over a
+  period, line = level at a date; labelled value + time axes, one value labelled, hover/arrow-key
+  tooltip), Sankey, PeriodChart (date ranges + today line), UkMap (outline from Natural Earth via
+  world-atlas, extracted to `uk-outline.json`; reference cities; nearest-dot hover). Colours via
+  `style` (SVG attributes don't take CSS variables). Follow the dataviz skill specs; every chart
+  keeps a table of the same data next to it. Chart colours follow encoding.ts (contracts
+  `--inf-c-public`, donations `--inf-c-party`, property `--inf-e-property`, financials `--sec`).
+- Tabs: Changes (p2, shown with >= 2 kept lookups; `/history`, `/changes?since=<stamp>`) and
+  Public money (p7: contracts + donations). Donations/contracts no longer live in Records/Market.
+- Property map: `/api/companies/{n}/places` geocodes title postcodes server-side through
+  postcodes.io (only well-formed postcodes, batches of 100, disk cache in `cache_dir()`; the CSP
+  stays self-only). Titles without a postcode are counted as unplaced, never guessed.
+
 ## Checks
 - `uv run pytest`, `uv run ruff check src tests`, `uv run ruff format --check src tests`.
 - UI: `cd ui; npm run format:check; npm run build` (runs tsc). Prettier is pinned (3.10.1).
@@ -96,7 +110,7 @@ Python, some C#) via the manifest `backend.kind`.
 
 ## Next (agreed build order)
 1. Done: API + shell, network, company tabs, data issues, insights, theme package.
-2. Financials, donations (Sankey), contracts, property map (postcodes.io), changes diff.
+2. Done: financial charts, donations (Sankey), contracts, property map (postcodes.io), changes diff.
 3. Learning layer: quiz cards from structured data + FSRS scheduling, notes, comparison.
 4. Extract hub-kit (contract + theme package, decouple the settings panel from app classes),
    then build the hub shell.

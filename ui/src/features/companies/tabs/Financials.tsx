@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { TrendChart, type Unit } from "../../../lib/charts";
 import { moneyFull } from "../../../lib/encoding";
 import { Ext, fmtDate, has, KV, label, money, Notes, num, Section, Stat, Table, year, type P } from "../parts";
 
@@ -20,7 +21,27 @@ const ROWS: [string, string][] = [
   ["equity", "Equity"],
   ["employees", "Employees"],
 ];
-const HEADLINE = ["turnover", "profit_loss", "net_assets", "cash", "employees", "current_assets", "equity"];
+
+// How each figure is charted. Amounts earned over a year are columns; balances on the last day of
+// the year are lines. The note says in plain words what the figure is.
+const CHARTS: Record<string, { kind: "column" | "line"; unit: Unit; note: string }> = {
+  turnover: { kind: "column", unit: "money", note: "Sales in the year" },
+  gross_profit: { kind: "column", unit: "money", note: "Sales minus the direct cost of sales" },
+  operating_profit: { kind: "column", unit: "money", note: "Profit from trading, before interest and tax" },
+  profit_before_tax: { kind: "column", unit: "money", note: "After interest, before tax" },
+  profit_loss: { kind: "column", unit: "money", note: "What was left after all costs and tax" },
+  fixed_assets: { kind: "line", unit: "money", note: "Long-term assets at year end" },
+  current_assets: { kind: "line", unit: "money", note: "Cash, stock and money owed to it" },
+  debtors: { kind: "line", unit: "money", note: "Money owed to the company" },
+  cash: { kind: "line", unit: "money", note: "Cash at the bank at year end" },
+  net_current_assets: { kind: "line", unit: "money", note: "Short-term assets minus short-term debts" },
+  total_assets_less_current_liabilities: { kind: "line", unit: "money", note: "Assets minus short-term debts" },
+  total_assets: { kind: "line", unit: "money", note: "Everything it owns" },
+  net_assets: { kind: "line", unit: "money", note: "What it owns minus what it owes" },
+  equity: { kind: "line", unit: "money", note: "Shareholders' funds" },
+  employees: { kind: "line", unit: "count", note: "Average number of staff in the year" },
+};
+const HEADLINE = ["turnover", "profit_loss", "operating_profit", "net_assets", "cash", "employees"];
 
 export function hasFinancials(p: P) {
   return (
@@ -39,7 +60,10 @@ export function Financials({ p }: { p: P }) {
   const periods: any[] = f.periods ?? []; // newest first
   const chrono = [...periods].reverse();
   const rows = ROWS.filter(([k]) => periods.some((x) => x[k] != null));
-  const headline = HEADLINE.filter((k) => periods.some((x) => x[k] != null)).slice(0, 4);
+  const charted = ROWS.map(([k]) => k).filter((k) => periods.some((x) => x[k] != null));
+  const headline = HEADLINE.filter((k) => charted.includes(k));
+  const [allCharts, setAllCharts] = useState(false);
+  const shown = allCharts || !headline.length ? charted : headline;
   const comp = p.filings?.compliance ?? {};
   const ch = p.charges ?? {};
   const [exact, setExact] = useState(false);
@@ -48,19 +72,35 @@ export function Financials({ p }: { p: P }) {
 
   return (
     <div className="inf-tab-grid">
-      {headline.length > 0 && (
-        <Section title="Trend" wide sources={f.sources}>
-          <div className="inf-multiples">
-            {headline.map((k) => (
-              <Spark
+      {charted.length > 0 && (
+        <Section
+          title="Trends"
+          wide
+          sources={f.sources}
+          actions={
+            charted.length > headline.length && headline.length > 0 ? (
+              <button className="inf-link inf-small" onClick={() => setAllCharts(!allCharts)}>
+                {allCharts ? "Show the main figures" : `Show all ${charted.length} figures`}
+              </button>
+            ) : undefined
+          }
+        >
+          <div className="inf-chart-grid-2">
+            {shown.map((k) => (
+              <FigureChart
                 key={k}
-                label={ROWS.find((r) => r[0] === k)![1]}
-                values={chrono.map((x) => x[k] ?? null)}
-                years={chrono.map((x) => year(x.period_end))}
+                name={ROWS.find((r) => r[0] === k)![1]}
+                field={k}
+                periods={chrono}
                 format={(v) => fmt(k, v)}
               />
             ))}
           </div>
+          {periods.length === 1 && (
+            <p className="inf-muted inf-small">
+              Only one year of accounts has been read so far, so there is no trend yet.
+            </p>
+          )}
         </Section>
       )}
 
@@ -239,56 +279,48 @@ export function Financials({ p }: { p: P }) {
   );
 }
 
-function Spark({
-  label: l,
-  values,
-  years,
+function FigureChart({
+  name,
+  field,
+  periods,
   format,
 }: {
-  label: string;
-  values: (number | null)[];
-  years: string[];
-  format: (v?: number | null) => string;
+  name: string;
+  field: string;
+  periods: any[]; // oldest first
+  format: (v: number) => string;
 }) {
-  const pts = values.map((v, i) => [i, v] as const).filter((p): p is readonly [number, number] => p[1] != null);
-  const last = pts.at(-1)?.[1];
-  const first = pts[0]?.[1];
-  const W = 180,
-    H = 44;
-  let path = "",
-    dots: [number, number, number][] = [];
-  if (pts.length > 1) {
-    const ys = pts.map((p) => p[1]);
-    const min = Math.min(...ys),
-      max = Math.max(...ys),
-      span = max - min || 1;
-    const x = (i: number) => (i / (values.length - 1)) * (W - 10) + 5;
-    const y = (v: number) => H - 5 - ((v - min) / span) * (H - 10);
-    path = pts.map(([i, v], k) => `${k ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
-    dots = pts.map(([i, v]) => [x(i), y(v), v]);
-  }
-  const change = first && last != null && pts.length > 1 ? ((last - first) / Math.abs(first)) * 100 : null;
+  const spec = CHARTS[field] ?? { kind: "line", unit: "money", note: "" };
+  const data = periods.map((x) => ({
+    label: year(x.period_end),
+    detail: `Year ending ${fmtDate(x.period_end)}`,
+    value: typeof x[field] === "number" ? x[field] : null,
+  }));
+  const known = data.filter((d) => d.value != null);
+  const last = known.at(-1);
+  const prev = known.at(-2);
+  const change = last && prev && prev.value !== 0 ? ((last.value! - prev.value!) / Math.abs(prev.value!)) * 100 : null;
   return (
-    <figure className="inf-spark">
-      <figcaption>{l}</figcaption>
-      <div className="inf-spark-value">{format(last)}</div>
-      {change != null && Number.isFinite(change) && (
-        <div className={`inf-spark-delta ${change < 0 ? "down" : "up"}`}>
-          {change < 0 ? "▼" : "▲"} {Math.abs(change).toFixed(0)}% since {years[pts[0][0]]}
-        </div>
-      )}
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${l} ${years[0]}–${years.at(-1)}`}>
-        {path && <path d={path} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />}
-        {dots.map(([cx, cy, v], i) => (
-          <circle key={i} cx={cx} cy={cy} r="5" fill="transparent">
-            <title>{`${years[pts[i][0]]}: ${format(v)}`}</title>
-          </circle>
-        ))}
-        {dots.length > 0 && <circle cx={dots.at(-1)![0]} cy={dots.at(-1)![1]} r="3" fill="currentColor" />}
-      </svg>
-      <div className="inf-muted inf-spark-range">
-        {years[0]}–{years.at(-1)}
-      </div>
+    <figure className="inf-figure">
+      <figcaption>
+        <span>
+          <span className="inf-figure-title">{name}</span>
+          <span className="inf-figure-note"> · {spec.note}</span>
+        </span>
+        {change != null && Number.isFinite(change) && (
+          <span className="inf-figure-delta">
+            {change < 0 ? "▼" : "▲"} {Math.abs(change).toFixed(0)}% on {prev!.label}
+          </span>
+        )}
+      </figcaption>
+      <TrendChart
+        data={data}
+        kind={spec.kind}
+        unit={spec.unit}
+        color="var(--sec, var(--inf-p5))"
+        format={format}
+        label={name}
+      />
     </figure>
   );
 }

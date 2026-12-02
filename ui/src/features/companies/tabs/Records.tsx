@@ -1,100 +1,19 @@
-import { moneyFull } from "../../../lib/encoding";
-import {
-  BarList,
-  Ext,
-  fmtDate,
-  has,
-  KV,
-  label,
-  money,
-  Notes,
-  num,
-  Pills,
-  Section,
-  Stat,
-  Table,
-  type P,
-} from "../parts";
+import { useApi, useLoad } from "../../../api/client";
+import type { Place } from "../../../api/types";
+import { UkMap, type MapPoint } from "../../../lib/charts";
+import { BarList, fmtDate, has, KV, label, money, Notes, num, Pills, Section, Stat, Table, type P } from "../parts";
 
 export function hasRecords(p: P) {
-  return (
-    has(p.lei?.lei) ||
-    p.political_donations?.found > 0 ||
-    has(p.political_donations?.group) ||
-    has(p.political_donations?.accounts_statement) ||
-    p.property?.found > 0 ||
-    has(p.property?.group) ||
-    has(p.domain?.name)
-  );
+  return has(p.lei?.lei) || p.property?.found > 0 || has(p.property?.group) || has(p.domain?.name);
 }
 
 export function Records({ p }: { p: P }) {
   const lei = p.lei ?? {};
-  const pd = p.political_donations ?? {};
   const pr = p.property ?? {};
   const dm = p.domain ?? {};
 
   return (
     <div className="inf-tab-grid">
-      {(pd.found > 0 || has(pd.group) || pd.accounts_statement) && (
-        <Section title="Political donations" count={pd.found} sources={pd.sources} wide>
-          {pd.found > 0 && (
-            <div className="inf-stats">
-              <Stat label="Donations" value={num(pd.found)} />
-              <Stat label="Total" value={money(pd.total_value)} hint={moneyFull(pd.total_value)} />
-              <Stat label="Period" value={`${fmtDate(pd.first_donation)} – ${fmtDate(pd.last_donation)}`} />
-            </div>
-          )}
-          {has(pd.by_recipient) && (
-            <>
-              <h4>By recipient</h4>
-              <BarList data={pd.by_recipient} format={(v) => money(v)} />
-            </>
-          )}
-          <Table
-            rows={pd.items ?? []}
-            initial={8}
-            cols={[
-              ["Accepted", (r: any) => fmtDate(r.accepted_on)],
-              [
-                "Recipient",
-                (r: any) => (
-                  <>
-                    {r.recipient}
-                    {r.accounting_unit && <span className="inf-muted inf-small"> · {r.accounting_unit}</span>}
-                  </>
-                ),
-              ],
-              ["Type", (r: any) => [r.donation_type, r.nature].filter(Boolean).join(" · ")],
-              ["Value", (r: any) => money(r.value), "num"],
-            ]}
-          />
-          {has(pd.group) && (
-            <>
-              <h4>Group companies</h4>
-              <Table
-                rows={pd.group}
-                cols={[
-                  ["Company", (r: any) => `${r.name} (${label(r.relation)})`],
-                  ["Donations", (r: any) => num(r.found), "num"],
-                  ["Total", (r: any) => money(r.total_value), "num"],
-                ]}
-              />
-            </>
-          )}
-          {pd.accounts_statement && (
-            <blockquote className="inf-about-more">
-              <p>{pd.accounts_statement}</p>
-              <footer>
-                Statement in the accounts{" "}
-                {pd.accounts_statement_url && <Ext href={pd.accounts_statement_url}>(source)</Ext>}
-              </footer>
-            </blockquote>
-          )}
-          <Notes notes={pd.notes} />
-        </Section>
-      )}
-
       {(pr.found > 0 || has(pr.group)) && (
         <Section title="Property (HM Land Registry)" count={pr.found} sources={pr.sources} wide>
           {pr.found > 0 && (
@@ -114,6 +33,7 @@ export function Records({ p }: { p: P }) {
               )}
             </div>
           )}
+          {pr.found > 0 && has(pr.items) && <PropertyMap number={p.identity?.company_number} />}
           {has(pr.regions) && (
             <>
               <h4>Titles by region</h4>
@@ -228,5 +148,80 @@ export function Records({ p }: { p: P }) {
         </Section>
       )}
     </div>
+  );
+}
+
+const PROPERTY = "var(--inf-e-property)";
+
+/** Titles placed by postcode. Freehold = solid dot, leasehold = hollow, both at one place = ringed. */
+function PropertyMap({ number }: { number?: string }) {
+  const api = useApi();
+  const { data, error, loading } = useLoad(() => (number ? api.places(number) : Promise.resolve(null)), [number]);
+  if (!number) return null;
+  if (loading) return <p className="inf-muted inf-small">Placing the titles on the map…</p>;
+  if (error || !data) return <p className="inf-muted inf-small">The map couldn't be drawn: {error}</p>;
+
+  const groups = new Map<string, Place[]>();
+  for (const pt of data.points) groups.set(pt.postcode, [...(groups.get(pt.postcode) ?? []), pt]);
+  const points: MapPoint[] = [...groups.entries()].map(([pc, xs]) => {
+    const free = xs.filter((x) => /free/i.test(x.tenure ?? "")).length;
+    const style = free === xs.length ? "fill" : free === 0 ? "ring" : "both";
+    return {
+      id: pc,
+      lat: xs[0].lat,
+      lon: xs[0].lon,
+      count: xs.length,
+      style,
+      tip: (
+        <>
+          <strong>
+            {xs.length} title{xs.length > 1 ? "s" : ""} · {pc}
+          </strong>
+          <ul>
+            {xs.slice(0, 5).map((x) => (
+              <li key={x.title_number}>
+                {x.address ?? x.title_number}
+                <br />
+                {[x.tenure, x.title_number, x.price_paid != null && money(x.price_paid)].filter(Boolean).join(" · ")}
+              </li>
+            ))}
+            {xs.length > 5 && <li>and {xs.length - 5} more</li>}
+          </ul>
+        </>
+      ),
+    };
+  });
+  const k = (cls: string, text: string) => (
+    <li>
+      <span className={`inf-key-dot ${cls}`} style={{ ["--k" as string]: PROPERTY }} /> {text}
+    </li>
+  );
+  return (
+    <figure className="inf-figure">
+      <figcaption>
+        <span>
+          <span className="inf-figure-title">Where the titles are</span>
+          <span className="inf-figure-note">
+            {" "}
+            · {data.points.length} of {data.titles} placed by postcode
+            {data.unplaced > 0 ? " (the others have no postcode, or one that couldn’t be placed)" : ""}
+          </span>
+        </span>
+        <ul className="inf-keys">
+          {k("", "Freehold")}
+          {k("ring", "Leasehold")}
+          {k("both", "Both at one postcode")}
+        </ul>
+      </figcaption>
+      {points.length > 0 ? (
+        <UkMap points={points} color={PROPERTY} label={`Map of ${data.points.length} land titles`} />
+      ) : (
+        <p className="inf-muted inf-small">None of the titles has a postcode that could be placed.</p>
+      )}
+      {data.error && <p className="inf-muted inf-small">{data.error}</p>}
+      <p className="inf-muted inf-small">
+        Locations from postcodes.io (ONS open data). Dot size = titles at that postcode.
+      </p>
+    </figure>
   );
 }

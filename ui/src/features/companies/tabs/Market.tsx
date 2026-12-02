@@ -1,26 +1,10 @@
 import { useState } from "react";
-import {
-  BarList,
-  Ext,
-  fmtDate,
-  has,
-  KV,
-  label,
-  money,
-  Notes,
-  num,
-  Pills,
-  Section,
-  Stat,
-  Table,
-  type P,
-} from "../parts";
+import { BarList, Ext, fmtDate, has, KV, label, Notes, num, Pills, Section, Table, type P } from "../parts";
 
 export function hasMarket(p: P) {
   return (
     has(p.products) ||
     has(p.customers) ||
-    p.public_contracts?.found > 0 ||
     p.hiring?.total > 0 ||
     has(p.news?.items) ||
     has(p.web_mentions?.items) ||
@@ -33,7 +17,6 @@ const sentimentWord = (s?: number | null) =>
   s == null ? null : s > 0.25 ? "positive" : s < -0.25 ? "negative" : "neutral";
 
 export function Market({ p }: { p: P }) {
-  const pc = p.public_contracts ?? {};
   const hiring = p.hiring ?? {};
   const w = p.website ?? {};
   const news: any[] = p.news?.items ?? [];
@@ -76,38 +59,6 @@ export function Market({ p }: { p: P }) {
               ],
             ]}
           />
-        </Section>
-      )}
-
-      {pc.found > 0 && (
-        <Section title="Public sector contracts" count={pc.found} sources={pc.sources}>
-          <div className="inf-stats">
-            <Stat label="Awards" value={num(pc.found)} />
-            {pc.sole_supplier_value != null && (
-              <Stat
-                label="Won alone (value)"
-                value={money(pc.sole_supplier_value)}
-                hint="Total of awards where it was the only supplier (frameworks excluded)"
-              />
-            )}
-          </div>
-          {has(pc.top_buyers) && (
-            <>
-              <h4>Top buyers (awards)</h4>
-              <BarList data={pc.top_buyers} />
-            </>
-          )}
-          <Table
-            rows={pc.items ?? []}
-            initial={8}
-            cols={[
-              ["Awarded", (r: any) => fmtDate(r.awarded_on)],
-              ["Contract", (r: any) => <Ext href={r.url}>{r.title}</Ext>],
-              ["Buyer", (r: any) => r.buyer],
-              ["Value", (r: any) => (r.value != null ? money(r.value) : "—"), "num"],
-            ]}
-          />
-          <Notes notes={pc.notes} />
         </Section>
       )}
 
