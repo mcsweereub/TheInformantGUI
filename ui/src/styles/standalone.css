@@ -6,12 +6,13 @@ body,
   padding: 0;
   height: 100%;
 }
+/* --hub-bg is set on <html> by a host hub (MyHub) before the page draws: no flash of our colours. */
 body {
-  background: #f6f7f9;
+  background: var(--hub-bg, #f6f7f9);
   overflow: hidden;
 }
 @media (prefers-color-scheme: dark) {
   body {
-    background: #111316;
+    background: var(--hub-bg, #111316);
   }
 }

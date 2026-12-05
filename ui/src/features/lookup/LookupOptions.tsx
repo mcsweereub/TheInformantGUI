@@ -104,7 +104,10 @@ function Toggle({
   );
 }
 
-/** Searchable combobox over Claude + installed Ollama models. */
+/** Tag colour: both Claude routes share the Claude style. */
+const tagClass = (backend: string) => (backend === "ollama" ? "ollama" : "claude");
+
+/** Searchable combobox over Claude (via Claude Code or the API) + installed Ollama models. */
 export function ModelPicker({
   list,
   value,
@@ -175,8 +178,8 @@ export function ModelPicker({
         }}
       />
       {!open && value && (
-        <span className={`inf-combo-tag ${value.backend}`}>
-          {value.backend === "ollama" ? "local · free" : "Claude · paid"}
+        <span className={`inf-combo-tag ${tagClass(value.backend)}`}>
+          {value.backend === "ollama" ? "local · free" : value.backend === "claude_code" ? "Claude Code · your plan" : "Claude API · paid"}
         </span>
       )}
       {open && (
@@ -196,9 +199,13 @@ export function ModelPicker({
                 pick(i);
               }}
             >
-              <span className={`inf-combo-tag ${m.backend}`}>{m.backend === "ollama" ? "local" : "Claude"}</span>
+              <span className={`inf-combo-tag ${tagClass(m.backend)}`}>
+                {m.backend === "ollama" ? "local" : m.backend === "claude_code" ? "Claude Code" : "Claude API"}
+              </span>
               <span className="inf-combo-name">{m.model}</span>
-              <span className="inf-combo-notes">{m.available ? m.notes : "needs ANTHROPIC_API_KEY"}</span>
+              <span className="inf-combo-notes">
+                {m.available ? m.notes : m.backend === "claude_code" ? "Claude Code not found" : "needs ANTHROPIC_API_KEY"}
+              </span>
             </li>
           ))}
           {items.length === 0 && <li className="inf-combo-note">No model matches “{q}”.</li>}

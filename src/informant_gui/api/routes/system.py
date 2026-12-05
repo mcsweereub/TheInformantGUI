@@ -26,7 +26,7 @@ def health(request: Request) -> dict[str, Any]:
 @router.get("/api/status")
 def status(
     svc: Svc,
-    backend: Literal["claude", "ollama"] | None = None,
+    backend: Literal["claude_code", "claude", "ollama"] | None = None,
     model: Annotated[str | None, Query(pattern=r"^[A-Za-z0-9._:/-]{1,100}$")] = None,
 ) -> dict[str, Any]:
     """Is a lookup likely to work (optionally with this model)? Says whether keys are set, never their values."""

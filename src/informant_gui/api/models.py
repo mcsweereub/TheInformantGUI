@@ -20,7 +20,7 @@ class Strict(BaseModel):
 
 
 class ModelChoice(Strict):
-    backend: Literal["claude", "ollama"]
+    backend: Literal["claude_code", "claude", "ollama"]
     model: str = Field(pattern=r"^[A-Za-z0-9._:/-]{1,100}$")
 
 

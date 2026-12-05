@@ -84,6 +84,16 @@ def test_llm_override_sets_and_restores_env(monkeypatch):
     assert os.environ["INFORMANT_LLM"] == "auto" and "OLLAMA_MODEL" not in os.environ
 
 
+def test_llm_override_beats_the_hub_model(monkeypatch):
+    from informant.llm.models import current_model
+
+    monkeypatch.setenv("HUB_CLAUDE_MODEL", "claude-opus-5-5")
+    monkeypatch.delenv("INFORMANT_MODEL", raising=False)
+    with llm_override({"backend": "claude_code", "model": "claude-haiku-5-5"}):
+        assert current_model() == ("claude_code", "claude-haiku-5-5")
+    assert os.environ["HUB_CLAUDE_MODEL"] == "claude-opus-5-5" and "INFORMANT_MODEL" not in os.environ
+
+
 def test_status_reports_readiness_without_secrets(client, monkeypatch):
     monkeypatch.setenv("COMPANIES_HOUSE_API_KEY", "secret-value")
     monkeypatch.setattr(
@@ -102,10 +112,19 @@ def test_models_lists_claude_and_local(client, monkeypatch):
         "informant.llm.models.list_ollama_models",
         lambda http=None: [ModelOption("ollama", "qwen3:4b", "free, local")],
     )
+    monkeypatch.setattr("informant.llm.backends.claude_code.find_cli", lambda: "claude")
     body = client.get("/api/models", headers=AUTH).json()
     by_backend = {m["backend"]: m for m in body["models"]}
     assert by_backend["ollama"]["available"] and not by_backend["claude"]["available"]
+    assert by_backend["claude_code"]["available"]  # your plan via Claude Code: no key needed
+    assert body["models"][0]["backend"] == "claude_code"  # offered first
     assert body["ollama_running"] is True
+
+
+def test_status_for_claude_code(client, monkeypatch):
+    monkeypatch.setattr("informant.llm.backends.claude_code.find_cli", lambda: None)
+    llm = client.get("/api/status?backend=claude_code&model=claude-haiku-5-5", headers=AUTH).json()["llm"]
+    assert llm["ready"] is False and "Claude Code" in llm["problem"]
 
 
 def test_quit_needs_token_and_calls_the_launcher(folder):

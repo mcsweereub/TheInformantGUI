@@ -57,7 +57,11 @@ Python, some C#) via the manifest `backend.kind`.
   `ThemeProvider` (settings in localStorage `hub.theme.v1`, follow-system dark), `themeVars()` ->
   `--hub-*` on the `.inf` root (+ `data-mode`), `ThemeSettingsPanel` (pickers, contrast + OKLab
   similarity checks, import/export JSON). styles/base.css maps `--inf-*` from `--hub-*`
-  (fallbacks = Informant Light). Never hard-code colours: use tokens or palette slots
+  (fallbacks = Informant Light). Inside MyHub (C:\Code\MyHub, WebView2 module page) the hub's theme
+  wins: `theme/host.ts` reads MyHub's injected `window.__hubTheme` / `hubtheme` event (its own
+  `--hub-bg/surface/text/subtext/line/accent/radius/font` names), validates it into a package
+  (status colours + palette from the Informant preset of the same mode); `useTheme().hosted`.
+  Never hard-code colours: use tokens or palette slots
   `--inf-p0..p7` (presets.SLOT: overview 0, people 1, timeline 2, records 3, market 4,
   financials 5, insights 6). New palettes must pass the dataviz validate_palette.js.
 - styles/readability.css: spacing `--s1..--s7` (scaled by density), type roles (headings

@@ -19,7 +19,7 @@ export interface CompanyEntry {
 }
 
 export interface ModelChoice {
-  backend: "claude" | "ollama";
+  backend: "claude_code" | "claude" | "ollama";
   model: string;
 }
 

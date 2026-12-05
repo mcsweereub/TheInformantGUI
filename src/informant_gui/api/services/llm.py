@@ -40,6 +40,16 @@ def llm_status(probe: OllamaProbe, backend: str | None = None, model: str | None
 
     if not (backend and model):
         backend, model = current_model()
+    if backend == "claude_code":
+        from informant.llm.models import claude_code_installed
+
+        found = claude_code_installed()
+        return {
+            "backend": backend,
+            "model": model,
+            "ready": found,
+            "problem": None if found else "Claude Code wasn't found: install it and sign in once",
+        }
     if backend == "claude":
         has_key = bool(os.environ.get("ANTHROPIC_API_KEY"))
         return {
@@ -67,12 +77,13 @@ def llm_status(probe: OllamaProbe, backend: str | None = None, model: str | None
 
 
 def model_list(probe: OllamaProbe) -> dict[str, Any]:
-    """Claude models (paid, need a key) and installed Ollama models (free)."""
-    from informant.llm.models import CLAUDE_MODELS, ModelOption, current_model
+    """Claude models through Claude Code (your plan) and the API (paid, need a key), and installed
+    Ollama models (free)."""
+    from informant.llm.models import claude_code_installed, claude_options, current_model
 
     local = probe.models()
-    options = [ModelOption("claude", m, n) for m, n in CLAUDE_MODELS] + (local or [])
-    has_key = bool(os.environ.get("ANTHROPIC_API_KEY"))
+    options = claude_options() + (local or [])
+    available = {"claude_code": claude_code_installed(), "claude": bool(os.environ.get("ANTHROPIC_API_KEY"))}
     backend, model = current_model()
     return {
         "current": {"backend": backend, "model": model},
@@ -82,7 +93,7 @@ def model_list(probe: OllamaProbe) -> dict[str, Any]:
                 "backend": o.backend,
                 "model": o.model,
                 "notes": o.notes,
-                "available": has_key if o.backend == "claude" else True,
+                "available": available.get(o.backend, True),
             }
             for o in options
         ],

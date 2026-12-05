@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { useHostTheme } from "./host";
 import { BUILTIN_THEMES, FONTS } from "./presets";
 import { sanitizePackage } from "./sanitize";
 import type { ThemePackage, ThemeSettings } from "./types";
@@ -32,6 +33,7 @@ interface ThemeContextValue {
   settings: ThemeSettings;
   setSettings: (s: ThemeSettings | ((s: ThemeSettings) => ThemeSettings)) => void;
   theme: ThemePackage; // the package in use right now
+  hosted: boolean; // the host hub's theme is in use (its settings win over the stored ones)
   all: ThemePackage[]; // built-in + custom
   version: number; // bumps on every change (canvas renderers re-read colours)
 }
@@ -92,13 +94,17 @@ export function ThemeProvider({
   const [settings, setSettingsState] = useState<ThemeSettings>(load);
   const [version, setVersion] = useState(0);
   const systemDark = useSystemDark();
+  const host = useHostTheme();
   const all = useMemo(() => [...BUILTIN_THEMES, ...settings.custom], [settings.custom]);
 
   const byId = (id: string) => all.find((t) => t.id === id);
   const chosen = byId(settings.active) ?? BUILTIN_THEMES[0];
-  // Following the system only swaps a light choice for the dark one (an explicit dark choice stays).
+  // A hub that hands over a package (module export) or injects its theme (MyHub) decides the look.
+  // Otherwise: following the system only swaps a light choice for the dark one (an explicit dark
+  // choice stays).
   const theme =
     override ??
+    host ??
     (settings.followSystem && systemDark && chosen.mode === "light" ? (byId(settings.darkId) ?? chosen) : chosen);
 
   const setSettings: ThemeContextValue["setSettings"] = (s) => {
@@ -119,6 +125,10 @@ export function ThemeProvider({
     return () => window.removeEventListener("storage", on);
   }, []);
 
-  const value = useMemo(() => ({ settings, setSettings, theme, all, version }), [settings, theme, all, version]); // eslint-disable-line react-hooks/exhaustive-deps
+  const hosted = !override && !!host;
+  const value = useMemo(
+    () => ({ settings, setSettings, theme, hosted, all, version }),
+    [settings, theme, hosted, all, version], // eslint-disable-line react-hooks/exhaustive-deps
+  );
   return <ThemeContext.Provider value={value}>{children(themeVars(theme), theme)}</ThemeContext.Provider>;
 }

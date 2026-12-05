@@ -37,7 +37,7 @@ LOOKUP_OPTIONS = {
     "model",
 }
 KIND_OPTIONS = {"lookup": LOOKUP_OPTIONS, "insights": {"model"}}
-BACKENDS = ("claude", "ollama")
+BACKENDS = ("claude_code", "claude", "ollama")
 MODEL_NAME = re.compile(r"^[A-Za-z0-9._:/-]{1,100}$")  # e.g. qwen3:4b, claude-haiku-5-5
 MAX_PENDING = 20  # queued + running jobs; more is refused (429)
 MAX_HISTORY = 100  # finished jobs kept in memory
@@ -48,7 +48,7 @@ class QueueFull(RuntimeError):
 
 
 def check_model(model: object) -> dict[str, str] | None:
-    """The `model` lookup option: {"backend": "claude"|"ollama", "model": "<name>"} or absent."""
+    """The `model` lookup option: {"backend": "claude_code"|"claude"|"ollama", "model": "<name>"} or absent."""
     if model is None:
         return None
     if (
@@ -57,7 +57,7 @@ def check_model(model: object) -> dict[str, str] | None:
         or not isinstance(model.get("model"), str)
         or not MODEL_NAME.match(model["model"].strip())
     ):
-        raise ValueError("model must be {backend: claude|ollama, model: <name>}")
+        raise ValueError("model must be {backend: claude_code|claude|ollama, model: <name>}")
     return {"backend": model["backend"], "model": model["model"].strip()}
 
 
@@ -69,8 +69,11 @@ def llm_override(model: dict[str, str] | None) -> Iterator[None]:
     if model is None:
         yield
         return
-    var = "INFORMANT_MODEL" if model["backend"] == "claude" else "OLLAMA_MODEL"
-    saved = {k: os.environ.get(k) for k in ("INFORMANT_LLM", var)}
+    var = "OLLAMA_MODEL" if model["backend"] == "ollama" else "INFORMANT_MODEL"
+    # HUB_CLAUDE_MODEL (the model MyHub gave this module) is only the default: a model picked for
+    # this lookup wins, so it's set aside for the job too.
+    saved = {k: os.environ.get(k) for k in ("INFORMANT_LLM", var, "HUB_CLAUDE_MODEL")}
+    os.environ.pop("HUB_CLAUDE_MODEL", None)
     os.environ["INFORMANT_LLM"], os.environ[var] = model["backend"], model["model"]
     try:
         yield

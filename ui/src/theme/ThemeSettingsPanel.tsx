@@ -19,7 +19,7 @@ const COLOR_FIELDS: [keyof ThemeColors, string, string][] = [
 
 /** Appearance settings: pick a theme package, edit colours/fonts, import and export packages. */
 export function ThemeSettingsPanel({ onClose }: { onClose: () => void }) {
-  const { settings, setSettings, theme, all } = useTheme();
+  const { settings, setSettings, theme, hosted, all } = useTheme();
   const [msg, setMsg] = useState<string>();
   const file = useRef<HTMLInputElement>(null);
   const active = all.find((t) => t.id === settings.active) ?? BUILTIN_THEMES[0];
@@ -95,6 +95,15 @@ export function ThemeSettingsPanel({ onClose }: { onClose: () => void }) {
             ×
           </button>
         </header>
+
+        {hosted && (
+          <section>
+            <p className="inf-small">
+              Colours, font and corners follow the hub's theme: change them in the hub's settings. The choices below
+              apply when the app runs on its own.
+            </p>
+          </section>
+        )}
 
         <section>
           <h4>Theme packages</h4>
