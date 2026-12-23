@@ -138,8 +138,10 @@ class SecurityHeaders:
             if message["type"] == "http.response.start":
                 names = {k.lower() for k, _ in message.get("headers", [])}
                 extra = [h for h in self.headers if h[0] not in names]
-                if api and b"cache-control" not in names:
-                    extra.append((b"cache-control", b"no-store"))
+                if b"cache-control" not in names:
+                    # The page itself may be kept, but only after asking whether it has changed:
+                    # otherwise a hub that reuses the port goes on showing the old build.
+                    extra.append((b"cache-control", b"no-store" if api else b"no-cache"))
                 message = {**message, "headers": [*message.get("headers", []), *extra]}
             await send(message)
 

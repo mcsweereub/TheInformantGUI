@@ -55,6 +55,8 @@ def test_security_headers_on_every_response(client):
         assert r.headers["x-content-type-options"] == "nosniff"
         assert r.headers["referrer-policy"] == "no-referrer"
     assert client.get("/api/companies", headers=AUTH).headers["cache-control"] == "no-store"
+    # Pages are checked before they are reused, so a new build shows at once.
+    assert client.get("/health").headers["cache-control"] == "no-cache"
 
 
 def test_cors_only_for_declared_origins(folder):

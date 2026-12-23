@@ -20,6 +20,6 @@
       "css": "ui/dist-module/informant-ui.css",
       "export": "InformantModule"
     },
-    "iframe": { "path": "/#token={token}" }
+    "iframe": { "path": "/?ui=2#token={token}" }
   }
 }
