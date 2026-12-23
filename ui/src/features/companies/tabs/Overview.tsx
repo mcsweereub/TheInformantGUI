@@ -32,7 +32,7 @@ export function profileWarnings(p: P, meta: { current_schema?: string; unreadabl
 }
 
 /** The best plain-English description available, with where it came from. */
-function about(p: P): { text: string; from: string }[] {
+export function about(p: P): { text: string; from: string }[] {
   const seen = new Set<string>();
   const out: { text: string; from: string }[] = [];
   const add = (text: string | null | undefined, from: string) => {
@@ -126,16 +126,6 @@ export function Overview({ p, changes, onAllChanges }: { p: P; changes: any[]; o
         <Pills items={p.classification?.tags} />
       </Section>
 
-      {p.key_facts?.length > 0 && (
-        <Section title="Key facts" count={p.key_facts.length}>
-          <ul className="inf-facts">
-            {p.key_facts.map((k: any, i: number) => (
-              <li key={i}>{k.text}</li>
-            ))}
-          </ul>
-        </Section>
-      )}
-
       <Section title="At a glance" sources={id.sources}>
         <KV
           rows={[
@@ -211,19 +201,6 @@ export function Overview({ p, changes, onAllChanges }: { p: P; changes: any[]; o
           {w.verification?.length > 0 && (
             <p className="inf-muted inf-small">Why this site is theirs: {w.verification.join("; ")}</p>
           )}
-        </Section>
-      )}
-
-      {p.history?.length > 0 && (
-        <Section title="Story so far" count={p.history.length} wide>
-          <ol className="inf-timeline">
-            {p.history.map((m: any, i: number) => (
-              <li key={i}>
-                <span className="inf-year">{m.year}</span>
-                {m.event}
-              </li>
-            ))}
-          </ol>
         </Section>
       )}
     </div>

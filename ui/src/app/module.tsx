@@ -4,6 +4,7 @@ import "../styles/base.css";
 import "../styles/profile.css";
 import "../styles/readability.css";
 import "../styles/charts.css";
+import "../styles/front.css";
 import { useMemo } from "react";
 import { App } from "./App";
 import { ApiContext, createApi } from "../api/client";

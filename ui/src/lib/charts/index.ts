@@ -7,3 +7,4 @@ export { UkMap, type MapPoint } from "./UkMap";
 export { PeriodChart, type Period } from "./PeriodChart";
 export { ChartTip, useWidth } from "./hooks";
 export { axisFormatter, compact, niceTicks, type Unit } from "./scale";
+export { TrendLine } from "./TrendLine";

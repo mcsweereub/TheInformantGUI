@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useApi, useLoad } from "../../api/client";
-import { money, num } from "../../lib/encoding";
+import { displayName, money, num } from "../../lib/encoding";
 import type { CompanyEntry } from "../../api/types";
 
 type SortKey = "name" | "turnover" | "employees" | "generated_at";
@@ -54,7 +54,7 @@ export function CompanyList({ onOpen }: { onOpen: (number: string) => void }) {
         {rows.map((c) => (
           <button key={c.company_number} className="inf-tile" onClick={() => onOpen(c.company_number)}>
             <div className="inf-tile-head">
-              <strong>{c.name}</strong>
+              <strong>{displayName(c.name)}</strong>
               <StatusDot status={c.status} />
             </div>
             <div className="inf-muted">

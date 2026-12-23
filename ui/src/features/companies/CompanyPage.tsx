@@ -1,14 +1,14 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { useApi, useLoad } from "../../api/client";
-import { displayName, money, num } from "../../lib/encoding";
-import { StatusDot } from "./CompanyList";
+import { displayName, money } from "../../lib/encoding";
+import { Front, type FrontLink } from "./Front";
 import { Changes } from "./tabs/Changes";
 import { Financials, hasFinancials } from "./tabs/Financials";
 import { JsonView } from "./tabs/JsonView";
 import { hasMarket, Market } from "./tabs/Market";
 import { InsightsTab } from "./tabs/Insights";
 import { Issues } from "./tabs/Issues";
-import { Overview } from "./tabs/Overview";
+import { about, Overview } from "./tabs/Overview";
 import { Ext, fmtDate, label } from "./parts";
 import { hasPeople, People } from "./tabs/People";
 import { hasPublicMoney, PublicMoney } from "./tabs/PublicMoney";
@@ -16,8 +16,8 @@ import { hasRecords, Records } from "./tabs/Records";
 import { Sources } from "./tabs/Sources";
 import { Timeline, timelineEvents } from "./tabs/Timeline";
 
-// Layout: identity and a few headline facts first (chunking), the story next (Overview), then
-// one tab per kind of detail. Tabs only appear when the profile holds data for them.
+// Layout: who it is, one tab per kind of detail, then the tab. The overview opens with the front
+// page (Front.tsx): what to know first. Tabs only appear when the profile holds data for them.
 
 type Tab =
   | "overview"
@@ -33,22 +33,8 @@ type Tab =
   | "sources"
   | "json";
 
-// Each tab has its own colour from the theme palette (fixed slots, see theme/presets SLOT), so a
-// section is recognisable by colour as well as by name. Data issues use the danger colour.
-const TAB_COLOR: Record<Tab, string> = {
-  overview: "var(--inf-p0)",
-  insights: "var(--inf-p6)",
-  timeline: "var(--inf-p2)",
-  changes: "var(--inf-p2)",
-  public: "var(--inf-p7)",
-  financials: "var(--inf-p5)",
-  people: "var(--inf-p1)",
-  market: "var(--inf-p4)",
-  records: "var(--inf-p3)",
-  issues: "var(--inf-high)",
-  sources: "var(--inf-muted)",
-  json: "var(--inf-muted)",
-};
+/** "ltd" and "plc" are written in capitals; longer types ("limited-partnership") as words. */
+const typeText = (t?: string | null) => (t && t.length <= 4 ? t.toUpperCase() : label(t));
 
 export function CompanyPage({
   number,
@@ -86,13 +72,11 @@ export function CompanyPage({
     );
   const p = data.profile;
   const id = p.identity ?? {};
-  const latest = p.financials?.periods?.[0];
   const chain: any[] = [...(p.ownership?.parents ?? [])].sort((a, b) => a.level - b.level);
   const corporatePsc = (p.people?.significant_control ?? []).find(
     (x: any) => !x.ceased_on && String(x.kind ?? "").includes("corporate"),
   );
   const owner: string | undefined = (chain.find((x) => x.is_ultimate) ?? chain.at(-1))?.name ?? corporatePsc?.name;
-  const flags: any[] = p.risk?.flags ?? [];
   const issues = data.issues ?? [];
   const errors = issues.filter((i) => i.severity === "error");
   const warningCount = issues.filter((i) => i.severity === "warning").length;
@@ -101,7 +85,7 @@ export function CompanyPage({
   const sector =
     (p.classification?.sectors ?? []).slice(0, 2).join(", ") ||
     p.classification?.sic_codes?.[0]?.description ||
-    (p.classification?.sic_codes?.[0] ? `SIC ${p.classification.sic_codes[0].code}` : "—");
+    (p.classification?.sic_codes?.[0] ? `SIC ${p.classification.sic_codes[0].code}` : undefined);
 
   const reveal = async () => {
     try {
@@ -127,19 +111,45 @@ export function CompanyPage({
     ["json", "Original JSON", true],
   ];
 
+  const count = (n: number | undefined, one: string, many = `${one}s`) => (n ? `${n} ${n === 1 ? one : many}` : null);
+  const list = (...xs: (string | null | undefined)[]) => xs.filter(Boolean).join(", ") || undefined;
+  const inside: Partial<Record<Tab, string>> = {
+    insights: count(p.insights?.items?.length, "insight") ?? "none written yet",
+    timeline: count(timelineEvents(p).length, "event") ?? undefined,
+    changes: count(changeList.length, "change") ?? "none since the last lookup",
+    financials: list(count(p.financials?.periods?.length, "year"), count(p.charges?.total, "charge")),
+    public: list(
+      count(p.public_contracts?.found, "contract"),
+      p.public_contracts?.total_value ? money(p.public_contracts.total_value) : null,
+      count(p.political_donations?.found, "donation"),
+    ),
+    people: list(
+      count((p.people?.officers ?? []).filter((o: any) => !o.resigned_on).length, "current officer"),
+      count(chain.length, "parent"),
+    ),
+    market: list(count(p.products?.length, "product"), count(p.news?.items?.length, "news story", "news stories")),
+    records: list(count(p.property?.found, "property", "properties"), p.domain?.name),
+    issues: count(errors.length + warningCount, "problem") ?? "no problems",
+  };
+  const links: FrontLink[] = tabs
+    .filter(([t, , show]) => show && t !== "overview")
+    .map(([t, title]) => ({ key: t, title, about: inside[t], open: () => setTab(t) }));
+
   return (
     <article className="inf-page inf-card">
       <header className="inf-card-head">
         <div className="inf-grow">
           <h1>
-            {displayName(id.name)} <StatusDot status={id.status} />
+            {displayName(id.name)}{" "}
+            {id.status && (
+              <span className={`inf-level ${id.status === "active" ? "good" : "high"}`}>{label(id.status)}</span>
+            )}
           </h1>
           <div className="inf-muted inf-card-sub">
             {[
               id.company_number,
-              id.company_type?.toUpperCase(),
+              typeText(id.company_type),
               id.incorporated_on && `incorporated ${fmtDate(id.incorporated_on)}`,
-              label(id.status),
             ]
               .filter(Boolean)
               .join(" · ")}
@@ -165,10 +175,60 @@ export function CompanyPage({
                 Open in tab
               </button>
             ))}
-          <button onClick={() => setTab("json")}>Original JSON</button>
           <button onClick={onNetwork}>Show in network</button>
+          {onRecheck && <button onClick={onRecheck}>Look up again</button>}
         </div>
       </header>
+
+      <nav className="inf-tabs" role="tablist" aria-label="About this company">
+        {tabs
+          .filter(([, , show]) => show)
+          .map(([t, l, , count]) => (
+            <button
+              key={t}
+              role="tab"
+              aria-selected={tab === t}
+              className={tab === t ? "on" : ""}
+              onClick={() => setTab(t)}
+            >
+              {l}
+              {count ? (
+                <span className={`inf-tab-count ${t === "issues" && errors.length ? "error" : ""}`}>{count}</span>
+              ) : null}
+            </button>
+          ))}
+      </nav>
+
+      <div className="inf-tab-panel" role="tabpanel">
+        {tab === "overview" && (
+          <>
+            <Front
+              p={p}
+              description={about(p)[0]?.text}
+              owner={owner}
+              sector={sector}
+              failed={errors.map((e) => e.title)}
+              warnings={warningCount}
+              links={links}
+              onIssues={() => setTab("issues")}
+              onFinancials={() => setTab("financials")}
+              onTimeline={() => setTab("timeline")}
+            />
+            <Overview p={p} changes={changeList} onAllChanges={() => setTab("changes")} />
+          </>
+        )}
+        {tab === "changes" && <Changes number={number} />}
+        {tab === "public" && <PublicMoney p={p} />}
+        {tab === "insights" && <InsightsTab number={number} p={p} onSaved={reload} />}
+        {tab === "issues" && <Issues issues={issues} onRecheck={onRecheck} />}
+        {tab === "timeline" && <Timeline p={p} />}
+        {tab === "financials" && <Financials p={p} />}
+        {tab === "people" && <People p={p} onOpen={(n) => onOpen?.(n)} />}
+        {tab === "market" && <Market p={p} />}
+        {tab === "records" && <Records p={p} />}
+        {tab === "sources" && <Sources p={p} />}
+        {tab === "json" && <JsonView number={number} onReveal={reveal} />}
+      </div>
 
       <div className="inf-filebar">
         <span className="inf-muted inf-small">Saved</span>
@@ -187,103 +247,6 @@ export function CompanyPage({
         </button>
       </div>
       {msg && <p className="inf-error inf-small">{msg}</p>}
-
-      <dl className="inf-headline">
-        <Fact label="Sector">{sector}</Fact>
-        <Fact label="Owner">{owner ? displayName(owner) : "None recorded"}</Fact>
-        <Fact label="Turnover">{money(latest?.turnover)}</Fact>
-        <Fact label="Employees">{num(latest?.employees ?? p.wikipedia?.employees)}</Fact>
-        <Fact label="Risk flags">
-          {flags.length ? (
-            <>
-              <span className={flags.some((f) => f.severity === "high") ? "inf-text-high" : ""}>
-                {flags.filter((f) => f.severity === "high").length} high
-              </span>{" "}
-              / {flags.length}
-            </>
-          ) : (
-            "None"
-          )}
-        </Fact>
-      </dl>
-
-      {errors.length > 0 ? (
-        <div className="inf-alert error" role="alert">
-          <strong>{errors.length === 1 ? "A step failed" : `${errors.length} steps failed`} during this lookup:</strong>{" "}
-          {errors
-            .slice(0, 3)
-            .map((e) => e.title)
-            .join("; ")}
-          {errors.length > 3 ? "; …" : ""}.{" "}
-          <button className="inf-link" onClick={() => setTab("issues")}>
-            See all data issues
-          </button>
-        </div>
-      ) : (
-        warningCount > 0 && (
-          <div className="inf-alert warning">
-            {warningCount} warning{warningCount === 1 ? "" : "s"} about this data.{" "}
-            <button className="inf-link" onClick={() => setTab("issues")}>
-              See data issues
-            </button>
-          </div>
-        )
-      )}
-      {flags.length > 0 && (
-        <ul className="inf-flags inf-flags-top">
-          {flags.map((f, i) => (
-            <li key={i} className={f.severity}>
-              <strong>{label(f.severity)}:</strong> {f.message}
-              {f.evidence && <span className="inf-muted inf-small"> · {f.evidence}</span>}
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <nav className="inf-tabs" role="tablist">
-        {tabs
-          .filter(([, , show]) => show)
-          .map(([t, l, , count]) => (
-            <button
-              key={t}
-              role="tab"
-              aria-selected={tab === t}
-              className={tab === t ? "on" : ""}
-              onClick={() => setTab(t)}
-              style={{ "--sec": TAB_COLOR[t] } as CSSProperties}
-            >
-              <i className="inf-tab-dot" aria-hidden />
-              {l}
-              {count ? (
-                <span className={`inf-tab-count ${t === "issues" && errors.length ? "error" : ""}`}>{count}</span>
-              ) : null}
-            </button>
-          ))}
-      </nav>
-
-      <div className="inf-tab-panel" role="tabpanel" style={{ "--sec": TAB_COLOR[tab] } as CSSProperties}>
-        {tab === "overview" && <Overview p={p} changes={changeList} onAllChanges={() => setTab("changes")} />}
-        {tab === "changes" && <Changes number={number} />}
-        {tab === "public" && <PublicMoney p={p} />}
-        {tab === "insights" && <InsightsTab number={number} p={p} onSaved={reload} />}
-        {tab === "issues" && <Issues issues={issues} onRecheck={onRecheck} />}
-        {tab === "timeline" && <Timeline p={p} />}
-        {tab === "financials" && <Financials p={p} />}
-        {tab === "people" && <People p={p} onOpen={(n) => onOpen?.(n)} />}
-        {tab === "market" && <Market p={p} />}
-        {tab === "records" && <Records p={p} />}
-        {tab === "sources" && <Sources p={p} />}
-        {tab === "json" && <JsonView number={number} onReveal={reveal} />}
-      </div>
     </article>
-  );
-}
-
-function Fact({ label: l, children }: { label: string; children: ReactNode }) {
-  return (
-    <div>
-      <dt>{l}</dt>
-      <dd>{children}</dd>
-    </div>
   );
 }

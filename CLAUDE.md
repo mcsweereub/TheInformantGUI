@@ -20,7 +20,7 @@ Python, some C#) via the manifest `backend.kind`.
 - `ui/src/`: `app/` (App, main = standalone entry, module = hub export), `api/` (client, types),
   `features/{companies,network,lookup,recheck}/` (company tabs in `features/companies/tabs/`,
   shared blocks in `features/companies/parts.tsx`), `lib/` (encoding, safe-url, `charts/`), `styles/`
-  (base, profile, readability, charts, standalone), `theme/` (theme package), `types/`.
+  (base, profile, readability, charts, front, standalone), `theme/` (theme package), `types/`.
 - Tests: `tests/conftest.py` (fixtures, TOKEN), `test_api.py`, `test_issues.py`, `test_security.py`,
   `test_stage2.py` (history/changes, geocoding).
 
@@ -64,9 +64,14 @@ Python, some C#) via the manifest `backend.kind`.
   Never hard-code colours: use tokens or palette slots
   `--inf-p0..p7` (presets.SLOT: overview 0, people 1, timeline 2, records 3, market 4,
   financials 5, insights 6). New palettes must pass the dataviz validate_palette.js.
+- styles/front.css (loaded last) = the look shared with Orpheus's dashboard: navigation along the top, one accent, one
+  focal card (`--inf-focal`, Orpheus's third accent; used nowhere else). Fallbacks keep the app's own themes working.
+  Inside Orpheus the fonts are the hub's (`themeVars(theme, hosted)`).
+- Company overview opens with `features/companies/Front.tsx`: headline (words worked out in `headline.ts` from figures and
+  risk flags, no LLM), Worth checking, four figures, How it got here, More. Every tab stays in the strip above it.
 - styles/readability.css: spacing `--s1..--s7` (scaled by density), type roles (headings
   `--inf-font-heading`, prose `--inf-font-reading` = Source Serif 4, UI Inter), `--sec` = the
-  current tab's palette colour. Tabs never show a vertical scrollbar (inset-shadow underline).
+  accent (one for every tab). Tabs never show a vertical scrollbar (inset-shadow underline).
 - Saved profiles can be old schemas (the user's output/ has 0.2/0.3): treat every profile/index
   field as optional in the UI.
 - People: show registry officers/PSCs only as TheInformant stores them. Never add people as graph

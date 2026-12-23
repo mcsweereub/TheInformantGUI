@@ -179,7 +179,11 @@ export function ModelPicker({
       />
       {!open && value && (
         <span className={`inf-combo-tag ${tagClass(value.backend)}`}>
-          {value.backend === "ollama" ? "local · free" : value.backend === "claude_code" ? "Claude Code · your plan" : "Claude API · paid"}
+          {value.backend === "ollama"
+            ? "local · free"
+            : value.backend === "claude_code"
+              ? "Claude Code · your plan"
+              : "Claude API · paid"}
         </span>
       )}
       {open && (
@@ -204,7 +208,11 @@ export function ModelPicker({
               </span>
               <span className="inf-combo-name">{m.model}</span>
               <span className="inf-combo-notes">
-                {m.available ? m.notes : m.backend === "claude_code" ? "Claude Code not found" : "needs ANTHROPIC_API_KEY"}
+                {m.available
+                  ? m.notes
+                  : m.backend === "claude_code"
+                    ? "Claude Code not found"
+                    : "needs ANTHROPIC_API_KEY"}
               </span>
             </li>
           ))}

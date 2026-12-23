@@ -94,7 +94,7 @@
   font-size: 15px;
 }
 .inf h4 {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -239,71 +239,7 @@ select.inf-input {
   margin: 0 0 20px;
 }
 
-/* ---------- shell ---------- */
-.inf-shell {
-  display: grid;
-  grid-template-columns: 220px 1fr;
-  height: 100%;
-  min-height: 100vh;
-}
-.inf-nav {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 18px 12px;
-  background: var(--inf-surface);
-  border-right: 1px solid var(--inf-line);
-}
-.inf-brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-weight: 650;
-  font-size: 15px;
-  letter-spacing: -0.02em;
-  padding: 4px 10px 22px;
-}
-.inf-logo {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
-  background: var(--inf-accent);
-  color: #fff;
-}
-.inf .inf-nav-item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  text-align: left;
-  border: 0;
-  background: none;
-  padding: 8px 10px;
-  border-radius: 8px;
-  color: var(--inf-muted);
-  font-weight: 500;
-  white-space: nowrap;
-}
-.inf .inf-nav-item:hover:not(:disabled) {
-  background: var(--inf-subtle);
-  color: var(--inf-fg);
-  border: 0;
-}
-.inf .inf-nav-item.on {
-  background: var(--inf-accent-soft);
-  color: var(--inf-accent);
-}
-.inf-nav-icon {
-  display: grid;
-  place-items: center;
-}
-.inf-nav-sep {
-  height: 1px;
-  background: var(--inf-line);
-  margin: 10px 8px;
-}
+/* ---------- shell (its layout is in front.css) ---------- */
 .inf-count {
   min-width: 20px;
   height: 20px;
@@ -311,7 +247,7 @@ select.inf-input {
   border-radius: 99px;
   background: var(--inf-accent);
   color: #fff;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
   display: grid;
   place-items: center;
@@ -461,7 +397,7 @@ select.inf-input {
   pointer-events: none;
 }
 .inf-combo-tag {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   padding: 2px 7px;
   border-radius: 99px;
@@ -586,7 +522,7 @@ select.inf-input {
 /* ---------- badges ---------- */
 .inf-badge {
   display: inline-block;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 550;
   padding: 2px 8px;
   border-radius: 99px;
@@ -689,7 +625,7 @@ select.inf-input {
 }
 .inf-kpis dt,
 .inf-headline dt {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--inf-muted);
   font-weight: 500;
 }
@@ -847,7 +783,7 @@ select.inf-input {
   margin-top: 4px;
 }
 .inf-spark-range {
-  font-size: 11.5px;
+  font-size: 12px;
 }
 .inf-flags {
   list-style: none;
@@ -939,7 +875,7 @@ select.inf-input {
 .inf-network {
   display: flex;
   flex-direction: column;
-  height: 100vh;
+  height: 100%;
   max-width: none;
   padding-bottom: 24px;
   gap: 14px;
@@ -1057,7 +993,7 @@ select.inf-input {
   margin-top: 8px;
 }
 .inf-insp-kicker {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;

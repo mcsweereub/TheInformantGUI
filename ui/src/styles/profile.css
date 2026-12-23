@@ -74,7 +74,7 @@
 }
 .inf-tab-count {
   margin-left: 6px;
-  font-size: 11.5px;
+  font-size: 12px;
   padding: 1px 6px;
   border-radius: 99px;
   background: var(--inf-subtle);
@@ -517,7 +517,7 @@
   padding-top: 1px;
 }
 .inf-tl-kind {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.03em;
   text-transform: uppercase;
@@ -678,7 +678,7 @@
   border-radius: 50%;
   display: grid;
   place-items: center;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   color: #fff;
   margin-top: 1px;
@@ -805,7 +805,7 @@
   font-size: 13.5px;
 }
 .inf-insight-topic {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.05em;
   text-transform: uppercase;

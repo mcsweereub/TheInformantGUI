@@ -59,7 +59,7 @@ function useSystemDark(): boolean {
 }
 
 /** The package as CSS custom properties. Apps map their own tokens onto these. */
-export function themeVars(t: ThemePackage): CSSProperties {
+export function themeVars(t: ThemePackage, hosted = false): CSSProperties {
   const c = t.colors;
   const vars: Record<string, string> = {
     "--hub-bg": c.bg,
@@ -78,6 +78,11 @@ export function themeVars(t: ThemePackage): CSSProperties {
     "--hub-space": t.density === "compact" ? "0.78" : "1",
     "color-scheme": t.mode,
   };
+  if (hosted) {
+    // The hub has already set its own fonts on the page: take them from there, headings included.
+    vars["--hub-font-ui"] = vars["--hub-font-reading"] = "var(--hub-font)";
+    delete vars["--hub-font-heading"];
+  }
   t.palette.forEach((p, i) => {
     vars[`--hub-p${i}`] = p;
   });
@@ -130,5 +135,5 @@ export function ThemeProvider({
     () => ({ settings, setSettings, theme, hosted, all, version }),
     [settings, theme, hosted, all, version], // eslint-disable-line react-hooks/exhaustive-deps
   );
-  return <ThemeContext.Provider value={value}>{children(themeVars(theme), theme)}</ThemeContext.Provider>;
+  return <ThemeContext.Provider value={value}>{children(themeVars(theme, hosted), theme)}</ThemeContext.Provider>;
 }

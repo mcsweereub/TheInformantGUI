@@ -1,0 +1,579 @@
+/* The look shared with Orpheus's dashboard: top navigation, one focal card, plain rows, one accent.
+   Loaded last. Orpheus puts its whole theme on the page (--hub-accent-2, --hub-accent-3, the mono
+   font, ...); the fallbacks keep the app's own themes working when it runs alone. */
+
+.inf {
+  --sec: var(--inf-accent);
+  --inf-focal: var(--hub-accent-3, var(--inf-accent));
+  --inf-on-accent: var(--hub-on-accent, #fff);
+  --inf-on-focal: var(--hub-bg);
+  --inf-track: color-mix(in srgb, var(--inf-fg) 9%, var(--inf-surface));
+  --inf-control: var(--hub-line-strong, color-mix(in srgb, var(--inf-fg) 48%, var(--inf-surface)));
+  --inf-mono: var(--hub-font-mono, "Cascadia Mono", Consolas, monospace);
+  /* status and accent colours as words: nudged toward the text colour to stay readable */
+  --inf-accent-ink: color-mix(in srgb, var(--inf-accent) 80%, var(--inf-fg));
+  --inf-good-ink: color-mix(in srgb, var(--inf-new) 72%, var(--inf-fg));
+  --inf-warn-ink: color-mix(in srgb, var(--inf-warning) 72%, var(--inf-fg));
+  --inf-bad-ink: color-mix(in srgb, var(--inf-high) 80%, var(--inf-fg));
+  font-size: 14px;
+  letter-spacing: 0;
+}
+
+/* ---------- shell: navigation along the top ---------- */
+.inf .inf-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  background:
+    radial-gradient(
+      60% 420px at 100% 0,
+      color-mix(in srgb, var(--hub-accent-2, var(--inf-accent)) 13%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(55% 420px at 0 100%, color-mix(in srgb, var(--inf-accent) 10%, transparent), transparent 70%),
+    var(--inf-bg);
+}
+.inf .inf-nav {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  margin: 0 32px;
+  padding: 12px 0 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  box-shadow: inset 0 -1px 0 var(--inf-line);
+}
+.inf .inf-nav-item,
+.inf .inf-tabs button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  margin: 0;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 8px 8px 0 0;
+  transition: none;
+  background: none;
+  box-shadow: none;
+  color: var(--inf-muted);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.inf .inf-nav-item:hover:not(:disabled),
+.inf .inf-tabs button:hover:not(:disabled) {
+  border: 0;
+  background: var(--inf-subtle);
+  color: var(--inf-fg);
+}
+.inf .inf-nav-item.on,
+.inf .inf-tabs button.on {
+  background: none;
+  color: var(--inf-fg);
+  box-shadow: inset 0 -2px 0 var(--inf-accent);
+}
+.inf .inf-nav-item:focus-visible,
+.inf .inf-tabs button:focus-visible {
+  outline-offset: -2px;
+}
+.inf .inf-main {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+}
+.inf .inf-page {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 24px 32px 56px;
+}
+.inf .inf-page.inf-network {
+  max-width: none;
+}
+.inf .inf-page.inf-narrow {
+  max-width: 884px;
+}
+.inf .inf-page-head h1,
+.inf .inf-card-head h1 {
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.inf .inf-card-head {
+  align-items: center;
+  margin-bottom: 8px;
+}
+.inf .inf-card-head .inf-level {
+  margin-left: 6px;
+  vertical-align: 4px;
+}
+.inf .inf-card-sub {
+  margin-top: 2px;
+}
+.inf .inf-filebar {
+  margin: 24px 0 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+/* ---------- a company's tabs: every one in view, on a second line if they don't fit ---------- */
+.inf .inf-tabs {
+  flex-wrap: wrap;
+  gap: 0 2px;
+  margin: 8px 0 20px;
+  overflow: visible;
+}
+.inf .inf-tabs button {
+  padding: 8px 10px;
+}
+.inf .inf-tab-count,
+.inf .inf-sec-count {
+  min-width: 0;
+  padding: 0;
+  background: none;
+  color: var(--inf-muted);
+  font: 400 12px/16px var(--inf-mono);
+}
+.inf .inf-tab-count.error {
+  color: var(--inf-bad-ink);
+}
+
+/* companies kept open: a second row under the navigation */
+.inf .inf-ctabs {
+  position: static;
+  max-width: 1176px;
+  margin: 8px auto 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+@media (max-width: 1240px) {
+  .inf .inf-ctabs {
+    margin: 8px 32px 0;
+  }
+}
+.inf .inf-ctab,
+.inf .inf-ctab.on {
+  margin-bottom: 0;
+  border: 1px solid var(--inf-line);
+  border-radius: 8px;
+  background: none;
+  box-shadow: none;
+}
+.inf .inf-ctab.on {
+  border-color: var(--inf-accent);
+}
+
+/* ---------- controls ---------- */
+.inf button:not(.inf-link, .inf-nav-item, .inf-tile, .inf-figure-card) {
+  min-height: 28px;
+}
+.inf .inf-row > button:not(.inf-link) {
+  min-height: 38px;
+  padding: 7px 16px;
+  background: transparent;
+  border-color: var(--inf-control);
+}
+.inf .inf-row > button:not(.inf-link):hover:not(:disabled) {
+  background: var(--inf-subtle);
+}
+.inf button.inf-link {
+  min-height: 24px;
+  color: var(--inf-accent-ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.inf button.inf-primary,
+.inf .inf-row > button.inf-primary {
+  min-height: 38px;
+  border-color: transparent;
+  background: var(--inf-accent) linear-gradient(120deg, var(--inf-accent), var(--hub-accent-2, var(--inf-accent)))
+    border-box;
+  color: var(--inf-on-accent);
+  font-weight: 600;
+}
+.inf button.inf-primary:hover:not(:disabled) {
+  filter: brightness(1.07);
+}
+.inf .inf-input,
+.inf .inf-combo input {
+  border-color: var(--inf-control);
+  background: var(--inf-bg);
+}
+.inf .inf-count {
+  color: var(--inf-on-accent);
+}
+
+/* ---------- cards ---------- */
+.inf .inf-panel,
+.inf .inf-sec,
+.inf .inf-tile {
+  border: 1px solid var(--inf-line);
+  border-radius: var(--inf-radius);
+  background: var(--inf-surface);
+  box-shadow: none;
+}
+.inf .inf-sec-head {
+  border-bottom: 0;
+  padding: 18px 20px 0;
+}
+.inf .inf-sec-body {
+  padding: 12px 20px 20px;
+}
+.inf .inf-sec-head h3,
+.inf .inf-panel > h2,
+.inf .inf-front-head h2 {
+  margin: 0;
+  font: 600 16px/22px var(--inf-font-heading);
+  letter-spacing: 0;
+}
+.inf .inf-sec-head h3::before,
+.inf .inf-sec-body h4::before {
+  display: none;
+}
+.inf .inf-sec-body h4,
+.inf .inf-kv-grid dt,
+.inf .inf-kpis dt,
+.inf .inf-dtable th {
+  color: var(--inf-muted);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.inf .inf-sec-body h4 {
+  color: var(--inf-fg);
+  font-size: 13px;
+  font-weight: 600;
+}
+.inf .inf-lede {
+  font-size: 16px;
+  line-height: 25px;
+}
+.inf .inf-stat-value,
+.inf .inf-kpis dd {
+  font-family: var(--inf-mono);
+  letter-spacing: -0.02em;
+}
+.inf .inf-stat {
+  border-color: var(--inf-line);
+  background: none;
+}
+.inf .inf-dtable .num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- a company's front page ---------- */
+.inf-front,
+.inf-front-wide,
+.inf-front-four {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+.inf-front {
+  margin-bottom: 20px;
+}
+.inf-front-column {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+.inf-front-column > .inf-panel:last-child {
+  flex: 1;
+}
+@media (min-width: 860px) {
+  .inf-front-wide {
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  }
+  .inf-front-span {
+    grid-column: 1 / -1;
+  }
+  .inf-front-span .inf-more {
+    columns: 2;
+    column-gap: 40px;
+  }
+  .inf .inf-front-span .inf-more > li {
+    border-top: 0;
+    border-bottom: 1px solid var(--inf-track);
+    break-inside: avoid;
+  }
+}
+@media (min-width: 560px) {
+  .inf-front-four {
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  }
+}
+.inf .inf-front .inf-panel {
+  min-width: 0;
+  margin: 0;
+  padding: 18px 20px;
+}
+/* The one card to look at first: the only place the third accent is used. */
+.inf .inf-front .inf-focal {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 24px 26px;
+  border-color: color-mix(in srgb, var(--inf-focal) 50%, transparent);
+  background:
+    linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--inf-focal) 12%, transparent),
+      color-mix(in srgb, var(--inf-focal) 2%, transparent) 60%
+    ),
+    var(--inf-surface);
+}
+.inf .inf-focal .inf-front-title {
+  margin: 0;
+  color: var(--inf-focal);
+  font: 700 clamp(26px, 3.6vw, 38px) / 1.12 var(--inf-font-heading);
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+.inf .inf-front-text {
+  max-width: 70ch;
+  font-size: 16px;
+  line-height: 24px;
+}
+.inf-front-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  margin: auto 0 0;
+  padding-top: 12px;
+  border-top: 1px solid color-mix(in srgb, var(--inf-focal) 24%, transparent);
+}
+.inf-front-foot > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 6px;
+}
+.inf-front-foot dt {
+  color: var(--inf-muted);
+}
+.inf-front-foot dd {
+  margin: 0;
+  font-weight: 600;
+}
+.inf-front-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.inf .inf-rows {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.inf-rows > li {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  min-width: 0;
+  padding: 11px 0;
+  border-top: 1px solid var(--inf-track);
+}
+.inf-rows > li:first-child {
+  border-top: 0;
+  padding-top: 2px;
+}
+.inf-row-note {
+  display: block;
+}
+.inf-front-year {
+  flex: none;
+  min-width: 4ch;
+  color: var(--inf-accent-ink);
+  font-family: var(--inf-mono);
+}
+.inf-more > li,
+.inf-more > li:first-child {
+  padding: 0;
+}
+.inf .inf-more button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  text-align: left;
+}
+.inf .inf-more button:hover:not(:disabled) {
+  background: none;
+  color: var(--inf-accent-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.inf-more button > :last-child:not(:first-child) {
+  text-align: right;
+}
+
+/* a level or a status: a dot and a word, never colour alone */
+.inf-level {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 1px 10px;
+  border: 1px solid var(--inf-line);
+  border-radius: 999px;
+  color: var(--inf-fg);
+  font: 500 12px/20px var(--inf-font-ui);
+}
+.inf-level::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--inf-muted);
+}
+.inf-level.high::before {
+  background: var(--inf-high);
+}
+.inf-level.warning::before {
+  background: var(--inf-warning);
+}
+.inf-level.good::before {
+  background: var(--inf-new);
+}
+
+/* four figures */
+.inf button.inf-figure-card {
+  display: grid;
+  gap: 2px;
+  align-content: start;
+  text-align: left;
+  font-weight: 400;
+  line-height: 20px;
+}
+.inf button.inf-figure-card:hover:not(:disabled) {
+  border-color: var(--inf-control);
+  background: var(--inf-surface);
+}
+.inf-figure-value {
+  font: 600 28px/36px var(--inf-mono);
+  letter-spacing: -0.03em;
+}
+.inf-figure-move {
+  color: var(--inf-muted);
+}
+.inf-figure-move.up {
+  color: var(--inf-good-ink);
+}
+.inf-figure-move.down {
+  color: var(--inf-warn-ink);
+}
+.inf-trendline {
+  display: block;
+  margin-top: 12px;
+}
+.inf-trendline svg {
+  display: block;
+  width: 100%;
+  height: 56px;
+  overflow: visible;
+}
+.inf-trendline path {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+}
+.inf-trendline .line {
+  stroke: var(--inf-accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.inf-trendline .wash {
+  fill: color-mix(in srgb, var(--inf-accent) 16%, transparent);
+}
+.inf-trendline .zero {
+  stroke: var(--inf-control);
+}
+.inf-trendline-ends {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+  color: var(--inf-muted);
+  font: 400 12px/16px var(--inf-mono);
+}
+
+@media (max-width: 700px) {
+  .inf .inf-nav {
+    margin: 0 14px;
+  }
+  .inf .inf-page {
+    padding: 16px 14px 40px;
+  }
+  .inf .inf-card-head {
+    flex-wrap: wrap;
+  }
+  .inf .inf-card-head > .inf-grow {
+    flex-basis: 100%;
+  }
+  .inf .inf-ctabs {
+    margin: 0 14px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .inf *,
+  .inf *::before,
+  .inf *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+}
+
+/* status words on their own tints, and small labels that are clicked */
+.inf .inf-badge.warning {
+  color: var(--inf-warn-ink);
+}
+.inf .inf-badge.high {
+  color: var(--inf-bad-ink);
+}
+.inf .inf-badge.new {
+  color: var(--inf-good-ink);
+}
+.inf .inf-badge.accent,
+.inf .inf-segmented button.on {
+  color: var(--inf-accent-ink);
+}
+.inf ::placeholder {
+  color: var(--inf-muted);
+  opacity: 1;
+}
+.inf label:has(> input[type="checkbox"]) {
+  min-height: 24px;
+}
+.inf .inf-icon-btn {
+  min-width: 28px;
+}
+.inf .inf-color-field,
+.inf .inf-color-field input[type="color"] {
+  border-color: var(--inf-control);
+}
+.inf .inf-combo-list li[role="option"] {
+  grid-template-columns: 96px auto minmax(0, 1fr);
+}
+.inf .inf-insp-block h4 {
+  margin: 0 0 10px;
+  color: var(--inf-fg);
+  font: 600 14px/20px var(--inf-font-heading);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.inf .inf-insp-block {
+  padding-top: 16px;
+}

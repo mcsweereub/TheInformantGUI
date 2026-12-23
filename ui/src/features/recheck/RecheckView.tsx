@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { displayName } from "../../lib/encoding";
 import { useApi, useLoad } from "../../api/client";
 import type { CompanyEntry, Job } from "../../api/types";
 import { JobProgress } from "../lookup/LookupPanel";
@@ -146,7 +147,7 @@ export function RecheckView({ onOpen }: { onOpen: (number: string) => void }) {
                         onOpen(c.company_number);
                       }}
                     >
-                      {c.name}
+                      {displayName(c.name)}
                     </button>
                     <div className="inf-muted inf-small">{c.company_number}</div>
                   </td>
