@@ -49,6 +49,18 @@ def check_models(svc: Svc) -> dict[str, Any]:
     return check_for_models(svc.ollama)
 
 
+@router.get("/api/components")
+def components(svc: Svc) -> dict[str, Any]:
+    """The other programs lookups use: which are installed, and how an install is going."""
+    return svc.components.status()
+
+
+@router.post("/api/components/install", status_code=202)
+def install_components(svc: Svc) -> dict[str, Any]:
+    """Install the missing ones, from a fixed list with fixed commands: nothing comes from the request."""
+    return svc.components.install()
+
+
 @router.post("/api/output/reveal", status_code=202)
 def reveal_output(svc: Svc) -> dict[str, Any]:
     if not svc.output_dir.is_dir():

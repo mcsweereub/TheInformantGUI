@@ -81,6 +81,10 @@ Python, some C#) via the manifest `backend.kind`.
   open in a profile are answered with `POST /api/companies/{n}/answers`. The Runner signature is
   `(query, options, progress, ask)`.
 - Models: "Check for new models" = `POST /api/models/check` (TheInformant's `llm/catalogue.py`; no API key needed).
+- Other programs (Chromium, Tesseract, Claude Code): TheInformant's `components.py` checks and installs them
+  (`informant setup`); `GET /api/components`, `POST /api/components/install` (background thread, fixed commands), shown by
+  `MissingParts.tsx` only when something is missing. Orpheus's setup and update scripts run it in this venv too, since
+  the browser build follows this venv's Playwright version. Tests must fake `informant.components`.
 - The primary button's gradient is 75/25 (accent / second accent) here as a trial; other modules are 50/50.
 - Lookups are slow (minutes, local Ollama on CPU): one job at a time. The pipeline emits ~20
   stages and statuses started/progress/done/skipped/failed: the UI lists stages as they arrive.

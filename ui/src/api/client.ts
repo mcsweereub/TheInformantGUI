@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 import type {
   CompanyEntry,
   Comparison,
+  ComponentStatus,
   DataIssue,
   GraphData,
   Job,
@@ -92,6 +93,8 @@ export function createApi(base: string, token?: string) {
       get<ReadyStatus>(m ? `/api/status?backend=${m.backend}&model=${enc(m.model)}` : "/api/status"),
     models: () => get<ModelList>("/api/models"),
     checkModels: () => post<ModelList>("/api/models/check"),
+    components: () => get<ComponentStatus>("/api/components"),
+    installComponents: () => post<ComponentStatus>("/api/components/install"),
     lookups: () => get<{ lookups: Job[] }>("/api/lookups"),
     lookup: (id: string) => get<Job & { events: ProgressEvent[] }>(`/api/lookups/${enc(id)}`),
     startLookup: (query: string, options: Record<string, unknown>) => post<Job>("/api/lookups", { query, options }),

@@ -9,7 +9,8 @@ You need [uv](https://docs.astral.sh/uv/) and Node.js 20+.
 
 ```powershell
 uv sync
-cd ui; npm install; npm run build; cd ..
+uv run informant setup               # browser, Tesseract and Claude Code, if missing (see TheInformant)
+cd ui; npm ci; npm run build; cd ..
 uv run informant-gui up              # start in the background (the prompt stays free)
 uv run informant-gui status          # is it running?
 uv run informant-gui down            # close it

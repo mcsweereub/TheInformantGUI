@@ -42,6 +42,20 @@ export interface ModelCheck {
   notes: string[];
 }
 
+/** The other programs lookups use, and how installing them is going. */
+export interface ComponentStatus {
+  components: {
+    id: string;
+    name: string;
+    purpose: string;
+    state: "ok" | "missing" | "needs_you";
+    detail: string | null;
+    error: string | null;
+  }[];
+  busy: boolean;
+  installing: string | null;
+}
+
 export interface Question {
   id: string;
   text: string;

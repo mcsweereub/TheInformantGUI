@@ -8,6 +8,7 @@ from pathlib import Path
 
 from fastapi import Request
 
+from .services.components import Components
 from .services.geo import Geocoder
 from .services.graph import GraphCache
 from .services.jobs import JobManager
@@ -23,6 +24,7 @@ class Services:
     ollama: OllamaProbe
     jobs: JobManager
     geocoder: Geocoder
+    components: Components
     on_quit: Callable[[], None] | None = None
 
 

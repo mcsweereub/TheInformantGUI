@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useApi, useLoad } from "../../api/client";
 import type { ModelCheck, ModelChoice, ModelList } from "../../api/types";
+import { MissingParts } from "./MissingParts";
 
 export interface LookupOptionsValue {
   web: boolean;
@@ -87,6 +88,7 @@ export function LookupOptions({
         />
       </div>
       <ModelCheckResult found={found} error={error} onUse={(model) => set({ llm: true, model })} />
+      <MissingParts />
       {problems.map((p) => (
         <p key={p} className="inf-notice">
           {p}

@@ -15,6 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from ..hub import HubGuard, SecurityHeaders
 from .deps import Services
 from .routes import companies, graph, jobs, system
+from .services.components import Components
 from .services.geo import Geocoder
 from .services.graph import GraphCache
 from .services.jobs import JobManager, Runner, informant_runner, insights_runner
@@ -57,6 +58,7 @@ def create_app(
             on_saved=graphs.invalidate,
         ),
         geocoder=geocoder or Geocoder(),
+        components=Components(),
         on_quit=on_quit,
     )
 
