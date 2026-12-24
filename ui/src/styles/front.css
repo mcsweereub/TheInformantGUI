@@ -16,6 +16,7 @@
   --inf-warn-ink: color-mix(in srgb, var(--inf-warning) 72%, var(--inf-fg));
   --inf-bad-ink: color-mix(in srgb, var(--inf-high) 80%, var(--inf-fg));
   font-size: 14px;
+  line-height: 1.65;
   letter-spacing: 0;
 }
 
@@ -252,7 +253,7 @@
 }
 .inf .inf-lede {
   font-size: 16px;
-  line-height: 25px;
+  line-height: 27px;
 }
 .inf .inf-stat-value,
 .inf .inf-kpis dd {
@@ -339,7 +340,7 @@
 .inf .inf-front-text {
   max-width: 70ch;
   font-size: 16px;
-  line-height: 24px;
+  line-height: 27px;
 }
 .inf-front-foot {
   display: flex;
@@ -387,6 +388,7 @@
 }
 .inf-row-note {
   display: block;
+  margin-top: 4px;
 }
 .inf-front-year {
   flex: none;
@@ -409,6 +411,7 @@
   border: 0;
   border-radius: 6px;
   background: none;
+  color: var(--inf-accent-ink);
   text-align: left;
 }
 .inf .inf-more button:hover:not(:disabled) {
@@ -453,7 +456,7 @@
 /* four figures */
 .inf button.inf-figure-card {
   display: grid;
-  gap: 2px;
+  gap: 5px;
   align-content: start;
   text-align: left;
   font-weight: 400;
@@ -576,4 +579,19 @@
 }
 .inf .inf-insp-block {
   padding-top: 16px;
+}
+.inf .inf-tile {
+  line-height: 1.55;
+}
+.inf .inf-kpis dd,
+.inf .inf-kv-grid dd {
+  margin-top: 4px;
+}
+.inf .inf-kv-grid dd,
+.inf .inf-dtable td,
+.inf .inf-tl-year li {
+  line-height: 1.6;
+}
+.inf .inf-panel > h2 + p {
+  margin-top: 10px;
 }
