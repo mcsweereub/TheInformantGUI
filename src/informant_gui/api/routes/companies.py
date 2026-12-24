@@ -8,11 +8,17 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query
 from informant.schema import SCHEMA_VERSION
-from informant.storage import compare_snapshots, history_summary, list_snapshots, load_saved_profile
+from informant.storage import (
+    compare_snapshots,
+    history_summary,
+    list_snapshots,
+    load_saved_profile,
+    save_answer,
+)
 
 from ..deps import Services, services
 from ..errors import api_error, not_found
-from ..models import CompanyNumber, InsightsRequest, SnapshotId
+from ..models import Answer, CompanyNumber, InsightsRequest, SnapshotId
 from ..services.geo import property_places
 from ..services.issues import data_issues
 from ..services.jobs import QueueFull
@@ -103,6 +109,22 @@ def reveal_company(svc: Svc, number: CompanyNumber) -> dict[str, Any]:
         raise not_found(str(e)) from e
     except OSError as e:
         raise api_error(501, "unsupported", str(e)) from e
+    return {"ok": True}
+
+
+@router.post("/{number}/answers")
+def answer_open_question(svc: Svc, number: CompanyNumber, req: Answer) -> dict[str, Any]:
+    """Answer a question an earlier lookup left open; saved into the company's file."""
+    answer = " ".join((req.answer or "").split())
+    if not answer:
+        raise api_error(422, "empty", "Type an answer first")
+    try:
+        svc.profiles.path(number)
+        save_answer(svc.output_dir, number, req.question_id, answer)
+    except (NotFound, FileNotFoundError) as e:
+        raise not_found(str(e)) from e
+    except KeyError as e:
+        raise not_found("That question isn't open any more") from e
     return {"ok": True}
 
 

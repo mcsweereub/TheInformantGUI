@@ -91,9 +91,14 @@ export function createApi(base: string, token?: string) {
     status: (m?: ModelChoice | null) =>
       get<ReadyStatus>(m ? `/api/status?backend=${m.backend}&model=${enc(m.model)}` : "/api/status"),
     models: () => get<ModelList>("/api/models"),
+    checkModels: () => post<ModelList>("/api/models/check"),
     lookups: () => get<{ lookups: Job[] }>("/api/lookups"),
     lookup: (id: string) => get<Job & { events: ProgressEvent[] }>(`/api/lookups/${enc(id)}`),
     startLookup: (query: string, options: Record<string, unknown>) => post<Job>("/api/lookups", { query, options }),
+    answer: (id: string, question_id: string, answer: string | null) =>
+      post<Job>(`/api/lookups/${enc(id)}/answer`, { question_id, answer }),
+    answerOpenQuestion: (n: string, question_id: string, answer: string) =>
+      post<void>(`/api/companies/${enc(n)}/answers`, { question_id, answer }),
     startInsights: (number: string, options: Record<string, unknown>) =>
       post<Job>(`/api/companies/${enc(number)}/insights`, { options }),
 

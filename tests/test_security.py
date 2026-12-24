@@ -122,7 +122,7 @@ def test_the_job_queue_is_capped(folder, monkeypatch):
     monkeypatch.setattr(jobs_module, "MAX_PENDING", 2)
     gate = threading.Event()
 
-    def slow(query, options, progress):
+    def slow(query, options, progress, ask=None):
         gate.wait(5)
         return {}
 

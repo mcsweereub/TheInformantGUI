@@ -38,6 +38,7 @@ class LookupOptions(Strict):
     llm_strategy: Literal["auto", "single", "staged"] | None = None
     skip: list[Annotated[str, Field(pattern=r"^[a-z_]{1,30}$")]] | None = Field(default=None, max_length=20)
     model: ModelChoice | None = None
+    ask: bool | None = None  # put questions to the user (default: yes)
 
     @field_validator("website")
     @classmethod
@@ -50,6 +51,13 @@ class LookupOptions(Strict):
 class LookupRequest(Strict):
     query: str = Field(min_length=1, max_length=200)
     options: LookupOptions = Field(default_factory=LookupOptions)
+
+
+class Answer(Strict):
+    """The reply to a question: an option's value or the user's own words; null skips it."""
+
+    question_id: str = Field(pattern=r"^[a-z0-9-]{1,100}$")
+    answer: str | None = Field(default=None, max_length=500)
 
 
 class InsightsOptions(Strict):

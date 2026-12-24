@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useApi, useLoad } from "../../api/client";
 import type { Job, ProgressEvent } from "../../api/types";
 import { DEFAULT_OPTIONS, LookupOptions, toRequestOptions, type LookupOptionsValue } from "./LookupOptions";
+import { QuestionCard } from "./QuestionCard";
 
 // Friendly names, in the pipeline's usual order. Stages not listed here still show (by their
 // raw name) in the order they arrive, so new sources in TheInformant appear without a UI change.
@@ -26,6 +27,8 @@ export const STAGE_LABELS: Record<string, string> = {
   accounts_pdf: "PDF accounts",
   customers: "Customers",
   customer_research: "Customer research",
+  insights: "Insights",
+  question: "Your answers",
   save: "Save",
 };
 
@@ -62,8 +65,8 @@ export function LookupPanel({ onOpen }: { onOpen: (number: string) => void }) {
       <header className="inf-page-head">
         <h1>New lookup</h1>
         <p className="inf-muted">
-          Research a UK company by name or number. With the local LLM a full run takes several minutes; you can keep
-          browsing meanwhile.
+          Research a UK company by name or number. A full run takes a few minutes; you can keep browsing meanwhile. If
+          something can't be settled, it asks you here.
         </p>
       </header>
 
@@ -157,6 +160,8 @@ export function JobProgress({
   const stages = new Map<string, ProgressEvent>();
   for (const e of events) stages.set(e.stage, e);
   const failedSteps = [...stages.values()].filter((e) => e.status === "failed");
+  const lastQuestion = events.filter((e) => e.stage === "question").at(-1);
+  const question = busy && lastQuestion?.status === "started" ? lastQuestion.data?.question : null;
   const elapsed = job.started_at
     ? duration(new Date(job.finished_at ?? now).getTime() - new Date(job.started_at).getTime())
     : null;
@@ -174,7 +179,9 @@ export function JobProgress({
           : "Finished"
         : job.status === "queued"
           ? "Queued"
-          : "Running";
+          : question
+            ? "Waiting for you"
+            : "Running";
 
   return (
     <div className={`inf-panel inf-job ${problems ? "has-problems" : ""}`}>
@@ -185,6 +192,16 @@ export function JobProgress({
           {elapsed ? ` · ${elapsed}` : ""}
         </span>
       </div>
+      {question && (
+        <QuestionCard
+          key={question.id}
+          question={question}
+          title="A question for you"
+          onAnswer={async (answer) => {
+            await api.answer(job.id, question.id, answer);
+          }}
+        />
+      )}
       {stages.size > 0 && (
         <ol className="inf-stages">
           {[...stages.values()].map((e) => (
@@ -196,9 +213,11 @@ export function JobProgress({
           {busy && <li className="pending">…</li>}
         </ol>
       )}
-      <p className="inf-muted inf-small">
-        {events.at(-1)?.message ?? (job.status === "queued" ? "Waiting for the previous job to finish" : "")}
-      </p>
+      {!question && (
+        <p className="inf-muted inf-small">
+          {events.at(-1)?.message ?? (job.status === "queued" ? "Waiting for the previous job to finish" : "")}
+        </p>
+      )}
 
       {(failedSteps.length > 0 || job.status === "failed") && (
         <div className="inf-alert error" role="alert">

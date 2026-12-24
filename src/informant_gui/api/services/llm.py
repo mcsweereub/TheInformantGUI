@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 import threading
 import time
 from typing import Any
@@ -34,6 +33,28 @@ class OllamaProbe:
             return self._models
 
 
+def api_key_state() -> str:
+    """missing, ok, rejected or unknown. A key not tried yet is tested by reading Anthropic's
+    model list, which is free; the answer is remembered until the app closes."""
+    from informant.llm.backends import claude
+
+    state = claude.key_state()
+    return claude.list_models()[0] if state == "unknown" else state
+
+
+_checking = threading.Lock()
+
+
+def check_for_models(probe: OllamaProbe) -> dict[str, Any]:
+    """Look for new Claude models, and return the updated list with what was found."""
+    from informant.llm.catalogue import check_models
+    from informant.llm.models import claude_options
+
+    with _checking:  # a second click waits for the first check rather than starting its own
+        check = check_models([o.model for o in claude_options()])
+    return model_list(probe) | {"check": check.to_dict()}
+
+
 def llm_status(probe: OllamaProbe, backend: str | None = None, model: str | None = None) -> dict[str, Any]:
     """Can this model (default: the configured one) be used right now? Never reveals key values."""
     from informant.llm.models import current_model
@@ -51,13 +72,16 @@ def llm_status(probe: OllamaProbe, backend: str | None = None, model: str | None
             "problem": None if found else "Claude Code wasn't found: install it and sign in once",
         }
     if backend == "claude":
-        has_key = bool(os.environ.get("ANTHROPIC_API_KEY"))
-        return {
-            "backend": backend,
-            "model": model,
-            "ready": has_key,
-            "problem": None if has_key else "ANTHROPIC_API_KEY is not set",
-        }
+        from informant.llm.models import claude_code_installed
+
+        state = api_key_state()
+        problem = {
+            "missing": "ANTHROPIC_API_KEY is not set",
+            "rejected": "Anthropic rejected your ANTHROPIC_API_KEY",
+        }.get(state)
+        if problem and claude_code_installed():
+            problem += ", so your Claude plan will be used through Claude Code instead"
+        return {"backend": backend, "model": model, "ready": problem is None, "problem": problem}
     installed = probe.models()
     if installed is None:
         return {
@@ -79,15 +103,19 @@ def llm_status(probe: OllamaProbe, backend: str | None = None, model: str | None
 def model_list(probe: OllamaProbe) -> dict[str, Any]:
     """Claude models through Claude Code (your plan) and the API (paid, need a key), and installed
     Ollama models (free)."""
+    from informant.llm.backends.claude import key_state
+    from informant.llm.catalogue import load_check
     from informant.llm.models import claude_code_installed, claude_options, current_model
 
     local = probe.models()
     options = claude_options() + (local or [])
-    available = {"claude_code": claude_code_installed(), "claude": bool(os.environ.get("ANTHROPIC_API_KEY"))}
+    available = {"claude_code": claude_code_installed(), "claude": key_state() in ("ok", "unknown")}
     backend, model = current_model()
+    checked = load_check()
     return {
         "current": {"backend": backend, "model": model},
         "ollama_running": local is not None,
+        "checked_at": checked.checked_at if checked else None,
         "models": [
             {
                 "backend": o.backend,

@@ -8,6 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 from informant.errors import NotFoundError
 from informant.progress import emit
+from informant.questions import Option, Question, put
 from informant.schema import CompanyProfile, Identity, Ownership, ParentCompany
 from informant.storage import save_profile
 
@@ -27,10 +28,14 @@ def make_profile(number: str, name: str, parent: tuple[str, str] | None = None) 
     return p
 
 
-def fake_runner(query, options, progress):
+def fake_runner(query, options, progress, ask=None):
     emit(progress, "resolve", "started", f"Finding {query}")
     if query == "missing":
         raise NotFoundError("No company matches 'missing'")
+    if query == "which":
+        question = Question("company", "Which one?", options=[Option("1", "One"), Option("2", "Two")])
+        answers = [put(ask, question), put(ask, Question("website", "What is its website?"))]
+        return {"company_number": "00000003", "name": "GAMMA", "answers": answers}
     emit(progress, "resolve", "done")
     return {"company_number": "00000003", "name": "GAMMA", "options": options}
 

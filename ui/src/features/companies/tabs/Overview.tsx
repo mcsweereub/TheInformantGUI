@@ -1,4 +1,5 @@
 import { displayName } from "../../../lib/encoding";
+import { OwnWords } from "../OwnWords";
 import { Ext, fmtDate, has, KV, label, money, num, Pills, Section, type P } from "../parts";
 
 /** Why a profile may be thin: surfaced up front instead of leaving blank sections. */
@@ -13,7 +14,7 @@ export function profileWarnings(p: P, meta: { current_schema?: string; unreadabl
         ? "the model timed out"
         : "the model returned an error";
     out.push(
-      `The LLM step failed (${reason}), so there is no AI summary, products, history or key facts. Re-run with another model (e.g. local qwen3:4b) from Recheck.`,
+      `The LLM step failed (${reason}), so there is no AI summary, products, history or key facts. Run it again from Recheck with a Claude Code model, or a local one.`,
     );
   } else if (p.website?.url && !p.website?.llm_model && !p.history?.length && !p.products?.length) {
     out.push("This lookup ran without the LLM, so there is no AI summary, products, history or key facts.");
@@ -56,7 +57,19 @@ export function about(p: P): { text: string; from: string }[] {
   return out;
 }
 
-export function Overview({ p, changes, onAllChanges }: { p: P; changes: any[]; onAllChanges?: () => void }) {
+export function Overview({
+  number,
+  p,
+  changes,
+  onAllChanges,
+  onSaved,
+}: {
+  number: string;
+  p: P;
+  changes: any[];
+  onAllChanges?: () => void;
+  onSaved: () => void;
+}) {
   const id = p.identity ?? {};
   const w = p.website ?? {};
   const wiki = p.wikipedia ?? {};
@@ -125,6 +138,8 @@ export function Overview({ p, changes, onAllChanges }: { p: P; changes: any[]; o
         />
         <Pills items={p.classification?.tags} />
       </Section>
+
+      <OwnWords number={number} p={p} onSaved={onSaved} />
 
       <Section title="At a glance" sources={id.sources}>
         <KV

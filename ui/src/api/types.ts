@@ -26,7 +26,29 @@ export interface ModelChoice {
 export interface ModelList {
   current: ModelChoice;
   ollama_running: boolean;
+  checked_at?: string | null;
+  check?: ModelCheck;
   models: (ModelChoice & { notes: string; available: boolean })[];
+}
+
+/** What "Check for new models" found. */
+export interface ModelCheck {
+  claude_code: string[];
+  api: string[];
+  unavailable: Record<string, string>;
+  new: string[];
+  api_key: "missing" | "ok" | "rejected" | "unknown";
+  cli_version?: string | null;
+  notes: string[];
+}
+
+export interface Question {
+  id: string;
+  text: string;
+  why?: string | null;
+  options: { value: string; label: string; detail?: string | null }[];
+  free_text: boolean;
+  placeholder?: string | null;
 }
 
 export interface ReadyStatus {
@@ -69,6 +91,7 @@ export interface ProgressEvent {
   stage: string;
   status: "started" | "progress" | "done" | "skipped" | "failed";
   message?: string | null;
+  data?: { question?: Question | null };
   ts: string;
 }
 
@@ -98,6 +121,7 @@ export interface Job {
     notes?: string[];
   } | null;
   error?: { code: string; message: string } | null;
+  question?: Question | null;
   last_event?: ProgressEvent | null;
 }
 

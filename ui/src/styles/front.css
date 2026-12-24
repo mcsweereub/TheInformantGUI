@@ -192,7 +192,7 @@
 .inf .inf-row > button.inf-primary {
   min-height: 38px;
   border-color: transparent;
-  background: var(--inf-accent) linear-gradient(120deg, var(--inf-accent), var(--hub-accent-2, var(--inf-accent)))
+  background: var(--inf-accent) linear-gradient(120deg, var(--inf-accent), 75%, var(--hub-accent-2, var(--inf-accent)))
     border-box;
   color: var(--inf-on-accent);
   font-weight: 600;
@@ -594,4 +594,107 @@
 }
 .inf .inf-panel > h2 + p {
   margin-top: 10px;
+}
+
+/* ---------- questions for the user, findings, model check ---------- */
+.inf .inf-question {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 12px 0;
+  padding: 16px 18px;
+  border: 1px solid color-mix(in srgb, var(--inf-accent) 55%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--inf-accent) 7%, var(--inf-surface));
+}
+.inf .inf-question h3,
+.inf .inf-question p {
+  margin: 0;
+}
+.inf .inf-question h3 {
+  max-width: 70ch;
+  font-size: 16px;
+  line-height: 24px;
+}
+.inf .inf-question-kicker,
+.inf .inf-finding-topic {
+  color: var(--inf-accent-ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+.inf .inf-question-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 8px;
+}
+.inf .inf-question-options button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  height: auto;
+  min-height: 40px;
+  padding: 8px 12px;
+  text-align: left;
+  white-space: normal;
+  line-height: 20px;
+}
+.inf .inf-question-list {
+  display: grid;
+  gap: 12px;
+  margin-top: 14px;
+}
+.inf .inf-question-list .inf-question {
+  margin: 0;
+}
+.inf .inf-findings {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: 20px 28px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.inf .inf-findings p {
+  margin: 4px 0 0;
+}
+.inf .inf-findings blockquote {
+  margin: 8px 0 0;
+  padding-left: 12px;
+  border-left: 2px solid var(--inf-line);
+  color: var(--inf-muted);
+  font-size: 13px;
+  line-height: 20px;
+}
+.inf .inf-measures {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr));
+  gap: 18px 24px;
+  margin: 0;
+}
+.inf .inf-measures dt {
+  color: var(--inf-muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+.inf .inf-measures dd {
+  margin: 2px 0 0;
+}
+.inf .inf-measures dt + dd {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 26px;
+}
+.inf .inf-model-check {
+  flex: none;
+}
+.inf .inf-model-found {
+  flex-basis: 100%;
+  display: grid;
+  gap: 6px;
+  font-size: 13.5px;
+  line-height: 20px;
+}
+.inf .inf-model-found p {
+  margin: 0;
 }

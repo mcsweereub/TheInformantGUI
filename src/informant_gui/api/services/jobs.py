@@ -6,6 +6,7 @@ from __future__ import annotations
 import os
 import re
 import threading
+import time
 import uuid
 from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
@@ -17,6 +18,7 @@ from typing import Any
 
 from informant.errors import InformantError
 from informant.progress import ProgressEvent, emit
+from informant.questions import AskFn, Question
 
 from .issues import data_issues
 
@@ -35,16 +37,22 @@ LOOKUP_OPTIONS = {
     "skip",
     "llm_strategy",
     "model",
+    "ask",
 }
 KIND_OPTIONS = {"lookup": LOOKUP_OPTIONS, "insights": {"model"}}
 BACKENDS = ("claude_code", "claude", "ollama")
 MODEL_NAME = re.compile(r"^[A-Za-z0-9._:/-]{1,100}$")  # e.g. qwen3:4b, claude-haiku-5-5
 MAX_PENDING = 20  # queued + running jobs; more is refused (429)
+ANSWER_WAIT = 300.0  # seconds a lookup waits for an answer before carrying on without one
 MAX_HISTORY = 100  # finished jobs kept in memory
 
 
 class QueueFull(RuntimeError):
     pass
+
+
+class NoQuestion(LookupError):
+    """The job isn't waiting for this answer (already answered, skipped or timed out)."""
 
 
 def check_model(model: object) -> dict[str, str] | None:
@@ -102,6 +110,8 @@ class Job:
     events: list[dict[str, Any]] = field(default_factory=list)
     result: dict[str, Any] | None = None
     error: dict[str, Any] | None = None
+    question: dict[str, Any] | None = None  # what it's waiting for the user to answer
+    reply: tuple[str, str | None] | None = None  # (question id, answer), set by JobManager.answer
 
     def summary(self) -> dict[str, Any]:
         return {
@@ -115,23 +125,37 @@ class Job:
             "finished_at": self.finished_at,
             "result": self.result,
             "error": self.error,
+            "question": self.question,
             "last_event": self.events[-1] if self.events else None,
         }
 
 
-Runner = Callable[[str, dict[str, Any], Callable[[ProgressEvent], None]], dict[str, Any]]
+# (query, options, progress, ask) -> result; `ask` is None when nothing should be asked.
+Runner = Callable[[str, dict[str, Any], Callable[[ProgressEvent], None], AskFn | None], dict[str, Any]]
 
 
 def informant_runner(output_dir: Path) -> Runner:
     """The real lookup: research, save, and report what changed (as the CLI's `lookup` does)."""
 
-    def run(query: str, options: dict[str, Any], progress: Callable[[ProgressEvent], None]) -> dict[str, Any]:
+    def run(
+        query: str,
+        options: dict[str, Any],
+        progress: Callable[[ProgressEvent], None],
+        ask: AskFn | None = None,
+    ) -> dict[str, Any]:
         from informant.pipeline import research_company
-        from informant.storage import compare_snapshots, save_profile
+        from informant.storage import compare_snapshots, load_saved_profile, save_profile
+
+        def load_previous(number: str):
+            """The last saved profile, so earlier answers and insights carry over."""
+            saved = load_saved_profile(output_dir, number) if output_dir.is_dir() else None
+            return saved[0] if saved else None
 
         options = dict(options)
         with llm_override(check_model(options.pop("model", None))):
-            result = research_company(query, progress=progress, **options)
+            result = research_company(
+                query, progress=progress, ask=ask, load_previous=load_previous, **options
+            )
         emit(progress, "save", "started", "Saving profile")
         path, _ = save_profile(result.profile, out_dir=output_dir)
         emit(progress, "save", "done", str(path), path=str(path))
@@ -156,7 +180,10 @@ def insights_runner(output_dir: Path) -> Runner:
     """Insights on a saved profile (query = company number), written into its JSON file."""
 
     def run(
-        number: str, options: dict[str, Any], progress: Callable[[ProgressEvent], None]
+        number: str,
+        options: dict[str, Any],
+        progress: Callable[[ProgressEvent], None],
+        ask: AskFn | None = None,
     ) -> dict[str, Any]:
         from informant.cache import LlmCache, cache_enabled
         from informant.errors import NotFoundError
@@ -191,6 +218,7 @@ class JobManager:
     def __init__(self, runners: Runner | dict[str, Runner], on_saved: Callable[[], None] | None = None):
         self._runners = runners if isinstance(runners, dict) else {"lookup": runners}
         self._on_saved = on_saved
+        self._closing = False
         self._jobs: dict[str, Job] = {}
         self._lock = threading.Lock()
         self.changed = threading.Condition(self._lock)
@@ -246,9 +274,11 @@ class JobManager:
                 job.events.append(event.to_dict())
                 self.changed.notify_all()
 
+        options = dict(job.options)
+        ask = self._asker(job, progress) if job.kind == "lookup" and options.pop("ask", True) else None
         self._record(job, status="running", started_at=_now())
         try:
-            result = self._runners[job.kind](job.query, job.options, progress)
+            result = self._runners[job.kind](job.query, options, progress, ask)
         except InformantError as e:
             self._record(job, status="failed", finished_at=_now(), error={"code": e.code, "message": str(e)})
         except Exception as e:  # noqa: BLE001 - a GUI job must always finish with a status
@@ -263,5 +293,49 @@ class JobManager:
                 self._on_saved()
             self._record(job, status="done", finished_at=_now(), result=result)
 
+    def _asker(self, job: Job, progress: Callable[[ProgressEvent], None]) -> AskFn:
+        """Puts a lookup's questions to the page and waits for each answer. After one goes
+        unanswered for ANSWER_WAIT nobody is there: the rest are left for later."""
+        away = False
+
+        def ask(question: Question) -> str | None:
+            nonlocal away
+            if away:
+                return None
+            with self.changed:
+                job.question, job.reply = question.to_dict(), None
+            emit(progress, "question", "started", question.text, id=question.id)
+            deadline = time.monotonic() + ANSWER_WAIT
+            with self.changed:
+                while job.reply is None and not self._closing:
+                    left = deadline - time.monotonic()
+                    if left <= 0:
+                        away = True
+                        break
+                    self.changed.wait(left)
+                answer = job.reply[1] if job.reply else None
+                job.question = job.reply = None
+            emit(
+                progress,
+                "question",
+                "done" if answer else "skipped",
+                "Carrying on with your answer" if answer else "Carrying on without an answer",
+                id=question.id,
+            )
+            return answer
+
+        return ask
+
+    def answer(self, job: Job, question_id: str, answer: str | None) -> None:
+        """The user's reply to the question a job is waiting on (None = skip it)."""
+        with self.changed:
+            if job.question is None or job.question["id"] != question_id or job.reply is not None:
+                raise NoQuestion("The lookup isn't waiting for that answer any more")
+            job.reply = (question_id, answer)
+            self.changed.notify_all()
+
     def shutdown(self) -> None:
+        with self.changed:
+            self._closing = True  # a lookup waiting for an answer stops waiting
+            self.changed.notify_all()
         self._pool.shutdown(wait=False, cancel_futures=True)

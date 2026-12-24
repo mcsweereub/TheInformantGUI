@@ -10,8 +10,8 @@ from fastapi.responses import StreamingResponse
 
 from ..deps import Services, services
 from ..errors import api_error, not_found
-from ..models import JobId, LookupRequest
-from ..services.jobs import QueueFull
+from ..models import Answer, JobId, LookupRequest
+from ..services.jobs import NoQuestion, QueueFull
 
 router = APIRouter(prefix="/api/lookups")
 Svc = Annotated[Services, Depends(services)]
@@ -40,6 +40,19 @@ def get_job(svc: Svc, job_id: JobId) -> dict[str, Any]:
     return job.summary() | {"events": job.events}
 
 
+@router.post("/{job_id}/answer")
+def answer_question(svc: Svc, job_id: JobId, req: Answer) -> dict[str, Any]:
+    """Answer (or skip) the question a running lookup is waiting on."""
+    job = svc.jobs.get(job_id)
+    if job is None:
+        raise not_found("No such job")
+    try:
+        svc.jobs.answer(job, req.question_id, (req.answer or "").strip() or None)
+    except NoQuestion as e:
+        raise api_error(409, "not_waiting", str(e)) from e
+    return job.summary()
+
+
 @router.get("/{job_id}/events")
 def job_events(svc: Svc, job_id: JobId) -> StreamingResponse:
     """Server-sent events: each progress event, then a final `end` event with the job. The client
@@ -53,6 +66,12 @@ def job_events(svc: Svc, job_id: JobId) -> StreamingResponse:
         while True:
             new, finished = svc.jobs.events_since(job, sent, timeout=15)
             for ev in new:
+                if ev["stage"] == "question" and ev["status"] == "started":
+                    # only while it's still open: a replay mustn't ask it again
+                    waiting = (
+                        job.question if job.question and job.question["id"] == ev["data"]["id"] else None
+                    )
+                    ev = ev | {"data": {"question": waiting}}
                 yield f"data: {json.dumps(ev, ensure_ascii=False, default=str)}\n\n"
             sent += len(new)
             if finished and not new:

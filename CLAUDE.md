@@ -76,6 +76,12 @@ Python, some C#) via the manifest `backend.kind`.
   field as optional in the UI.
 - People: show registry officers/PSCs only as TheInformant stores them. Never add people as graph
   nodes or enrich them.
+- Questions: a lookup's `ask` (JobManager._asker) sets `job.question`, emits a `question` event and waits up to
+  ANSWER_WAIT for `POST /api/lookups/{id}/answer`; after one unanswered question it stops asking. Questions left
+  open in a profile are answered with `POST /api/companies/{n}/answers`. The Runner signature is
+  `(query, options, progress, ask)`.
+- Models: "Check for new models" = `POST /api/models/check` (TheInformant's `llm/catalogue.py`; no API key needed).
+- The primary button's gradient is 75/25 (accent / second accent) here as a trial; other modules are 50/50.
 - Lookups are slow (minutes, local Ollama on CPU): one job at a time. The pipeline emits ~20
   stages and statuses started/progress/done/skipped/failed: the UI lists stages as they arrive.
 - Per-lookup model: option `model: {backend, model}`; `services.jobs.llm_override` sets

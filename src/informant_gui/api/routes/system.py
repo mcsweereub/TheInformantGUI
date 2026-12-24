@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, Query, Request
 
 from ..deps import Services, services
 from ..errors import api_error, not_found
-from ..services.llm import llm_status, model_list
+from ..services.llm import check_for_models, llm_status, model_list
 from ..services.profiles import reveal
 
 APP_ID = "informant"
@@ -41,6 +41,12 @@ def status(
 @router.get("/api/models")
 def models(svc: Svc) -> dict[str, Any]:
     return model_list(svc.ollama)
+
+
+@router.post("/api/models/check")
+def check_models(svc: Svc) -> dict[str, Any]:
+    """Ask Claude Code (and the API, if a key is set) which models exist now. Takes a few seconds."""
+    return check_for_models(svc.ollama)
 
 
 @router.post("/api/output/reveal", status_code=202)

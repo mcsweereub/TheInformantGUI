@@ -1,19 +1,26 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useApi, useLoad } from "../../api/client";
-import type { ModelChoice, ModelList } from "../../api/types";
+import type { ModelCheck, ModelChoice, ModelList } from "../../api/types";
 
 export interface LookupOptionsValue {
   web: boolean;
   llm: boolean;
   web_search: boolean;
+  ask: boolean;
   model: ModelChoice | null;
 }
 
-export const DEFAULT_OPTIONS: LookupOptionsValue = { web: true, llm: true, web_search: false, model: null };
+export const DEFAULT_OPTIONS: LookupOptionsValue = { web: true, llm: true, web_search: false, ask: true, model: null };
 
 /** What the API's research_company receives. */
 export function toRequestOptions(v: LookupOptionsValue): Record<string, unknown> {
-  return { web: v.web, llm: v.llm, web_search: v.web_search, ...(v.llm && v.model ? { model: v.model } : {}) };
+  return {
+    web: v.web,
+    llm: v.llm,
+    web_search: v.web_search,
+    ask: v.ask,
+    ...(v.llm && v.model ? { model: v.model } : {}),
+  };
 }
 
 /** Model picker + source toggles + readiness warnings, shared by New lookup and Recheck. */
@@ -25,13 +32,13 @@ export function LookupOptions({
   onChange: (v: LookupOptionsValue) => void;
 }) {
   const api = useApi();
-  const models = useLoad(() => api.models(), []);
+  const { models, check, checking, found, error } = useModels();
   const set = (patch: Partial<LookupOptionsValue>) => onChange({ ...value, ...patch });
 
   // Start from the model TheInformant is configured with (its .env).
   useEffect(() => {
-    if (!value.model && models.data) set({ model: models.data.current });
-  }, [models.data]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!value.model && models) set({ model: models.current });
+  }, [models]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const status = useLoad(
     () => api.status(value.llm ? value.model : null),
@@ -48,13 +55,11 @@ export function LookupOptions({
     <div className="inf-options">
       <div className="inf-field">
         <span className="inf-field-label">Model</span>
-        <ModelPicker
-          list={models.data}
-          value={value.model}
-          disabled={!value.llm}
-          onChange={(model) => set({ model })}
-        />
+        <ModelPicker list={models} value={value.model} disabled={!value.llm} onChange={(model) => set({ model })} />
       </div>
+      <button className="inf-model-check" disabled={checking} onClick={check}>
+        {checking ? "Checking…" : "Check for new models"}
+      </button>
       <div className="inf-toggles">
         <Toggle
           label="LLM"
@@ -74,10 +79,84 @@ export function LookupOptions({
           checked={value.web_search}
           onChange={(web_search) => set({ web_search })}
         />
+        <Toggle
+          label="Ask me"
+          hint="Ask when something can't be settled: which company, its website, points its own pages leave unclear. Carries on by itself after 5 minutes."
+          checked={value.ask}
+          onChange={(ask) => set({ ask })}
+        />
       </div>
+      <ModelCheckResult found={found} error={error} onUse={(model) => set({ llm: true, model })} />
       {problems.map((p) => (
         <p key={p} className="inf-notice">
           {p}
+        </p>
+      ))}
+    </div>
+  );
+}
+
+/** The model list, and a check for models released since. */
+export function useModels() {
+  const api = useApi();
+  const first = useLoad(() => api.models(), []);
+  const [updated, setUpdated] = useState<ModelList>();
+  const [checking, setChecking] = useState(false);
+  const [error, setError] = useState<string>();
+  const check = async () => {
+    setChecking(true);
+    setError(undefined);
+    try {
+      setUpdated(await api.checkModels());
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setChecking(false);
+    }
+  };
+  return { models: updated ?? first.data, check, checking, found: updated?.check, error };
+}
+
+function ModelCheckResult({
+  found,
+  error,
+  onUse,
+}: {
+  found?: ModelCheck;
+  error?: string;
+  onUse: (m: ModelChoice) => void;
+}) {
+  if (error) return <p className="inf-error">The check didn't work: {error}</p>;
+  if (!found) return null;
+  const learned = found.claude_code.length + found.api.length > 0;
+  return (
+    <div className="inf-model-found" role="status">
+      {found.new.length > 0 ? (
+        <p>
+          New:{" "}
+          {found.new.map((m) => (
+            <span key={m}>
+              <strong>{m}</strong>{" "}
+              <button
+                className="inf-link"
+                onClick={() => onUse({ backend: found.claude_code.includes(m) ? "claude_code" : "claude", model: m })}
+              >
+                Use it
+              </button>{" "}
+            </span>
+          ))}
+        </p>
+      ) : (
+        learned && <p>No new models. The newest on your plan: {found.claude_code.join(", ") || "not checked"}.</p>
+      )}
+      {found.api_key === "rejected" && (
+        <p className="inf-muted">
+          Your ANTHROPIC_API_KEY was rejected by Anthropic. Nothing here needs it: choose a Claude Code model.
+        </p>
+      )}
+      {found.notes.map((n) => (
+        <p key={n} className="inf-muted">
+          {n}.
         </p>
       ))}
     </div>
@@ -212,7 +291,7 @@ export function ModelPicker({
                   ? m.notes
                   : m.backend === "claude_code"
                     ? "Claude Code not found"
-                    : "needs ANTHROPIC_API_KEY"}
+                    : "needs a working API key"}
               </span>
             </li>
           ))}

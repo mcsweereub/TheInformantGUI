@@ -214,7 +214,13 @@ export function CompanyPage({
               onFinancials={() => setTab("financials")}
               onTimeline={() => setTab("timeline")}
             />
-            <Overview p={p} changes={changeList} onAllChanges={() => setTab("changes")} />
+            <Overview
+              number={number}
+              p={p}
+              changes={changeList}
+              onAllChanges={() => setTab("changes")}
+              onSaved={reload}
+            />
           </>
         )}
         {tab === "changes" && <Changes number={number} />}

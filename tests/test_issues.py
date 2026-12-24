@@ -74,7 +74,7 @@ def test_insights_job_runs_through_the_queue(tmp_path, monkeypatch):
         out_dir=tmp_path,
     )
 
-    def fake_insights(number, options, progress):
+    def fake_insights(number, options, progress, ask=None):
         emit(progress, "insights", "started")
         emit(progress, "insights", "done")
         return {"company_number": number, "insights": 3, "options": options}

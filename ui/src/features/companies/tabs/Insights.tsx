@@ -12,6 +12,7 @@ const TOPIC_ORDER = [
   "relationships",
   "risk",
   "market",
+  "distinctive",
   "public_records",
   "data_quality",
 ];
@@ -79,7 +80,7 @@ export function InsightsTab({ number, p, onSaved }: { number: string; p: P; onSa
             company's JSON file.
           </p>
           <p className="inf-muted inf-small">
-            One model call. With the local model on this laptop that takes a few minutes; you can keep browsing
+            One model call. Usually about a minute with Claude, a few with a local model; you can keep browsing
             meanwhile. Individuals are never named, and figures that aren't in the data are thrown out.
           </p>
           {controls}
