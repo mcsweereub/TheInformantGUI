@@ -1,4 +1,7 @@
-"""The backend contract every hub app follows (to be moved into a shared hub-kit package).
+"""The backend contract every Orpheus module follows.
+
+The original is shared/hubcontract.py in the Orpheus repository. Each Python module carries a copy, so it also
+runs without Orpheus: change the original, then run scripts/sync-contract.ps1 there. Don't edit a copy.
 
 A backend:
 - listens on 127.0.0.1:<port> only (the port is given by whoever starts it);
