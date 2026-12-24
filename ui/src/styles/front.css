@@ -192,8 +192,7 @@
 .inf .inf-row > button.inf-primary {
   min-height: 38px;
   border-color: transparent;
-  background: var(--inf-accent) linear-gradient(120deg, var(--inf-accent), 75%, var(--hub-accent-2, var(--inf-accent)))
-    border-box;
+  background: var(--inf-accent);
   color: var(--inf-on-accent);
   font-weight: 600;
 }
